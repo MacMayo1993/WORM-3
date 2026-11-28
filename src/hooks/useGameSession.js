@@ -9,6 +9,8 @@ import { useGameStore } from './useGameStore.js';
 import { checkRubiksWin, checkFlipPuzzleSolved, allStickersFlipped } from '../game/winDetection.js';
 import { recordLevelCompletion } from '../levels/completion.js';
 import { progressManager } from '../levels/ProgressManager.js';
+import { flipFreeplayActive } from '../game/flipRelapse.js';
+import { recordFlipFreeplaySolve } from '../levels/flipFreeplayBest.js';
 import { feel } from '../utils/feel.js';
 import { VICTORY } from '../utils/constants.js';
 
@@ -101,6 +103,11 @@ export function useGameSession() {
           earn: live.earnCoins,
         });
         useGameStore.setState({ flipRun: { ...live.flipRun, completion: { previous } }, showNetPanel: false });
+      }
+      // Flip Cube free play: the fewest flips a solve has taken on this size.
+      const free = useGameStore.getState();
+      if (!flipPuzzle && flipFreeplayActive(free) && !free.flipRun.completion) {
+        useGameStore.setState({ flipRun: { ...free.flipRun, completion: { freeplay: recordFlipFreeplaySolve(size, free.flipRun.flips) } } });
       }
       closeFarSide();
       feel('cubeSolved');

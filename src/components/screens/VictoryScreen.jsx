@@ -5,12 +5,13 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import '../ui/arcadeTheme.css';
 import { VICTORY } from '../../utils/constants.js';
 import {
-  UI_FONT, HEADING_FONT, DISPLAY_FONT, UI_GOLD, UI_MOSS, UI_MOSS_LIGHT,
+  UI_FONT, DISPLAY_FONT, UI_GOLD, UI_MOSS, UI_MOSS_LIGHT,
  TEXT_XS, Z,
   ARCADE_INK, ARCADE_MUTED, ARCADE_CARD, ARCADE_LINE, ARCADE_LINE_SOFT, ARCADE_CARD_SHADOW } from '../../utils/uiTheme.js';
 import { arcadeModeVars } from '../../utils/arcadeTheme.js';
 import { computeStars, getLevelPar, nextFlipStar } from '../../levels/scoring.js';
-import { flipClearRecords, nextStarLine } from './flipClearRecords.js';
+import { flipClearRecords, flipFreeplayRecords, nextStarLine } from './flipClearRecords.js';
+import { SCENE_NAMES } from './flipLevelMapLayout.js';
 import './flipClearCard.css';
 import { prefersReducedMotion } from '../../utils/device.js';
 
@@ -53,9 +54,9 @@ function useCountUp(target, durationMs = COUNT_UP_MS) {
 }
 
 /** One stat tile's value, counted up and then formatted for display. */
-const CountUpValue = ({ value, format, style }) => {
+const CountUpValue = ({ value, format }) => {
   const shown = useCountUp(value);
-  return <div style={style}>{format ? format(shown) : shown}</div>;
+  return <>{format ? format(shown) : shown}</>;
 };
 
 /**
@@ -77,7 +78,6 @@ const BG_RADIAL = 'radial-gradient(ellipse at 50% 45%, rgba(255,253,245,0.85), t
 const INK_CREAM = ARCADE_INK;
 const GOLD = '#a87400';
 const CREAM_SOFT = ARCADE_MUTED;
-const CREAM_MUTED = ARCADE_MUTED;
 const GREEN_LIGHT = '#2f6e2c';
 const TITLE_SHADOW = 'none';
 const WARM_PANEL = '#f7f2e3';
@@ -167,13 +167,24 @@ const VictoryScreen = ({
     },
   };
 
-  const config = isCampaignFinale
+  // Flip Cube free play: the fewest flips on this size is its goal (flipFreeplayBest.js).
+  const freeplay = useGameStore(s => (currentLevel ? null : s.flipRun?.completion?.freeplay ?? null));
+  const flipCard = flipScored || !!freeplay;
+
+  const config = flipScored
+    // A Flip level's card names the level and its scene, like WORM Story's card,
+    // instead of a generic "Cube solved" with a "Level N Complete" pill under it.
+    ? { eyebrow: `Level ${currentLevel - 600}${SCENE_NAMES[levelData.background] ? ` · ${SCENE_NAMES[levelData.background]}` : ''}`,
+      title: levelData.name, subtitle: 'Level complete', description: null }
+    : freeplay ? { eyebrow: `Free play · ${freeplay.size}×${freeplay.size}`, title: 'Cube solved', description: null }
+    : isCampaignFinale
     ? {
       title: 'Campaign Complete',
       subtitle: 'All Levels Cleared',
       description: 'Replay levels to improve your stars.',
     }
     : (winConfig[winType] || winConfig.rubiks);
+  const description = flipCard ? config.description : (levelWinMessage || config.description);
 
 
   return (
@@ -247,6 +258,7 @@ const VictoryScreen = ({
       }}>
         <ModeArtwork mode="success" className="screen-results-art" />
 
+        {config.eyebrow && <small className="vs-eyebrow">{config.eyebrow}</small>}
         {/* Title */}
         <h1 style={{
           fontSize: 'clamp(28px, 7vw, 48px)',
@@ -263,7 +275,7 @@ const VictoryScreen = ({
         </h1>
 
         {/* Description */}
-        <p style={{
+        {description && <p style={{
           fontSize: '13px',
           color: CREAM_SOFT,
           margin: '0 0 22px 0',
@@ -273,11 +285,11 @@ const VictoryScreen = ({
           letterSpacing: '0.04em',
           textTransform: 'none'
         }}>
-          {levelWinMessage || config.description}
-        </p>
+          {description}
+        </p>}
 
-        {/* Level indicator */}
-        {currentLevel && (
+        {/* Level indicator (a Flip level names itself in the eyebrow) */}
+        {currentLevel && !flipScored && (
           <div style={{
             display: 'inline-block',
             marginBottom: '20px',
@@ -294,7 +306,7 @@ const VictoryScreen = ({
               textTransform: 'none',
               letterSpacing: '0.14em'
             }}>
-              Level {flipScored ? currentLevel - 600 : currentLevel} Complete
+              Level {currentLevel} Complete
             </span>
           </div>
         )}
@@ -345,57 +357,46 @@ const VictoryScreen = ({
             <p className="flip-clear-next">{nextStarLine(nextFlipStar(levelData, flips), levelData.flipPar, flips)}</p>
           </div>
         )}
+        {freeplay && (
+          <div className="flip-clear">
+            <ul className="flip-clear-records" aria-label="Records">
+              {flipFreeplayRecords(freeplay).map(record => (
+                <li key={record.id} className={`flip-clear-chip flip-clear-chip--${record.tone}`}>{record.label}</li>
+              ))}
+            </ul>
+            <p className="flip-clear-next">{freeplay.flips === 0 ? 'Solved without a single flip.' : 'Fewer flips is the goal: try it with turns alone.'}</p>
+          </div>
+        )}
         {isCampaignFinale && (
           <p style={{
             fontSize: '12px', color: GOLD, margin: '-4px 0 20px', lineHeight: 1.5,
             fontFamily: UI_FONT, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'none',
           }}>
-            Every chapter is available to replay for more stars.
+            {flipScored ? 'Every level can be replayed for more stars.' : 'Every chapter is available to replay for more stars.'}
           </p>
         )}
 
         {/* A flip level keeps its numbers and keys above the fold on a phone; the XP
             summary follows them. */}
-        {!flipScored && <XpRunSummary mode="puzzle" />}
+        {!flipCard && <XpRunSummary mode="puzzle" />}
 
-        {/* Stats */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'center',
-          gap: '12px',
-          marginBottom: '26px',
-        }}>
+        {/* The numbers: one strip, as WORM's cards keep theirs. */}
+        <dl className="vs-strip">
           {[
-            { label: flipScored ? 'Flips' : 'Moves', value: score, highlight: underPar },
+            ...(flipCard ? [{ label: 'Flips', value: freeplay ? freeplay.flips : score, highlight: underPar || !!freeplay?.newBest }]
+              : [{ label: 'Moves', value: score, highlight: underPar }]),
             ...(par != null ? [{ label: flipScored ? 'Target' : 'Par', value: par }] : []),
+            ...(freeplay?.best != null && !freeplay.newBest ? [{ label: 'Best', value: freeplay.best }] : []),
             // Counted in whole seconds, formatted on the way out, so the clock
             // rolls up rather than appearing already stopped.
             { label: 'Time', value: time, format: formatTime },
           ].map((stat) => (
-            <div key={stat.label} style={{
-              flex: 1,
-              maxWidth: '150px',
-              padding: '14px 10px',
-              background: WARM_PANEL,
-              borderRadius: '14px',
-              border: `1px solid ${stat.highlight ? 'rgba(159,219,122,0.5)' : WARM_BORDER}`
-            }}>
-              <div style={{
-                fontSize: '10px', textTransform: 'none', color: CREAM_MUTED,
-                letterSpacing: '0.14em', marginBottom: '6px', fontWeight: 800,
-                fontFamily: UI_FONT
-              }}>{stat.label}</div>
-              <CountUpValue
-                value={stat.value}
-                format={stat.format}
-                style={{
-                  fontSize: '26px', fontWeight: 900, color: stat.highlight ? GREEN_LIGHT : INK_CREAM,
-                  fontFamily: HEADING_FONT
-                }}
-              />
+            <div key={stat.label} data-highlight={stat.highlight || undefined}>
+              <dt>{stat.label}</dt>
+              <dd><CountUpValue value={stat.value} format={stat.format} /></dd>
             </div>
           ))}
-        </div>
+        </dl>
 
         {/* Keys: one primary in the Cube face colour, then ivory keys. */}
         <div style={{ display: 'grid', gap: '12px', marginTop: '4px' }}>
@@ -418,7 +419,7 @@ const VictoryScreen = ({
           </div>
         </div>
 
-        {flipScored && <div style={{ marginTop: '18px' }}><XpRunSummary mode="puzzle" /></div>}
+        {flipCard && <div style={{ marginTop: '18px' }}><XpRunSummary mode="puzzle" /></div>}
 
         {/* Main Menu escape hatch */}
         {onMainMenu && (

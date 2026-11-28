@@ -9,7 +9,7 @@ import { useGameStore } from './useGameStore.js';
 import { buildManifoldGridMap, unflipStickerPair, canUnflipStickerPair } from '../game/manifoldLogic.js';
 import { applyTileMove, inverseTileMove } from '../game/tileOrientation.js';
 import { clearHomeAlignments } from '../3d/tileHomeAlignment.js';
-import { restoreFlipCheckpoint } from '../game/flipRelapse.js';
+import { flipFreeplayActive, restoreFlipCheckpoint } from '../game/flipRelapse.js';
 
 /**
  * Hook for undo functionality.
@@ -91,6 +91,9 @@ export function useUndo(startAnimation) {
         return;
       }
       setCubies(unflipStickerPair(cubies, cubies.length, pos.x, pos.y, pos.z, dirKey, manifoldMap));
+      // Free play scores its flips (no checkpoint there): an undone flip is not spent.
+      const live = useGameStore.getState();
+      if (flipFreeplayActive(live) && live.flipRun.flips > 0) useGameStore.setState({ flipRun: { ...live.flipRun, flips: live.flipRun.flips - 1 } });
       // Remove from history and decrement move counter.
       popFromHistory();
       setMoves((m) => Math.max(0, m - 1));

@@ -154,7 +154,8 @@ export default function UILayer({
   const gameTime = useGameStore(s => (s.victory ? s.gameTime : 0));
 
   // UI visibility flags — change rarely, batched to minimise subscriptions
-  const flipFreeplay = useGameStore(s => flipFreeplayActive(s) && !!s.settings?.flipRelapse);
+  // Flip Cube free play keeps its bar whether or not relapse is on: fewest flips is its goal.
+  const flipFreeplay = useGameStore(flipFreeplayActive);
   const {
     showMainMenu, showTutorial, showLevelSelect, showPackSelect, activePackId, showSettings, showHelp,
     showFirstFlipTutorial, showCutscene, showLevelTutorial, showNetPanel,

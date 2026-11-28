@@ -1,4 +1,4 @@
-import { flipCheckpoint, flipSession, notePlayerFlip, showingRelapseLesson } from '../game/flipRelapse.js';
+import { flipCheckpoint, flipFreeplayActive, flipSession, notePlayerFlip, showingRelapseLesson } from '../game/flipRelapse.js';
 import { currentExplosion } from '../worm/wormExpansion.js';
 /**
  * useCubeState Hook
@@ -295,8 +295,10 @@ export function useCubeState() {
     useGameStore.setState((state) => ({
       cubies: flipStickerPair(state.cubies, state.cubies.length, pos.x, pos.y, pos.z, dirKey, currentManifoldMap, flipCap),
       moves: state.moves + 1,
-      ...(flipSession(state) && { flipRun: notePlayerFlip(state.flipRun, sticker,
-        findAntipodalStickerByGrid(currentManifoldMap, sticker, currentSize)?.sticker, currentSize) }),
+      ...(flipSession(state) ? { flipRun: notePlayerFlip(state.flipRun, sticker,
+        findAntipodalStickerByGrid(currentManifoldMap, sticker, currentSize)?.sticker, currentSize) }
+        // Free play without relapse still scores its flips: fewest flips is its goal.
+        : flipFreeplayActive(state) && state.hasShuffled && { flipRun: { ...state.flipRun, flips: state.flipRun.flips + 1 } }),
       moveHistory: [...state.moveHistory, { ...flipCheckpoint(state), type: 'flip', pos: { ...pos }, dirKey, timestamp: ts }].slice(-MAX_UNDO_HISTORY),
       flipWaveOrigins: origins,
       blackHolePulse: ts,
