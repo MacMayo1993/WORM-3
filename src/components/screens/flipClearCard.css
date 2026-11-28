@@ -1,8 +1,16 @@
 /* Flip Cube clear card: records chips and the next-star line (VictoryScreen). */
 .flip-clear { margin: 0 0 18px; }
 .flip-clear-records { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
-.flip-clear-chip { padding: 4px 10px; border: 2px solid #354d3c; border-radius: 999px; background: #fffdf0; color: #26372d;
-  font: 800 12px/1.2 var(--heading-font, system-ui); box-shadow: 0 2px #354d3c; }
+.flip-clear-chip { padding: 4px 10px; border: 2px solid var(--arcade-ink-strong); border-radius: 999px; background: var(--arcade-card); color: var(--arcade-ink);
+  font: 800 12px/1.2 var(--heading-font, system-ui); box-shadow: 0 2px var(--arcade-ink-strong); }
 .flip-clear-chip--gold { background: #ffe38a; }
 .flip-clear-chip--green { background: #cdeec0; }
 .flip-clear-next { margin: 0; color: #88620a; font: 800 13px/1.35 var(--heading-font, system-ui); }
+/* Every win card (VictoryScreen): the level line over the title, and the numbers in one strip. */
+.vs-eyebrow { display: block; margin: 0 0 6px; color: var(--arcade-muted); font: 800 12px/1.3 var(--heading-font, system-ui); letter-spacing: .08em; text-transform: uppercase; }
+.vs-strip { display: flex; justify-content: center; margin: 0 auto 22px; padding: 0; max-width: 360px; border: 2px solid var(--arcade-line); border-radius: 14px; background: #f7f2e3; }
+.vs-strip > div { flex: 1; padding: 10px 6px; }
+.vs-strip > div + div { border-left: 2px solid var(--arcade-line-soft); }
+.vs-strip dt { color: var(--arcade-muted); font: 800 10px/1.2 var(--ui-font, system-ui); letter-spacing: .12em; }
+.vs-strip dd { margin: 4px 0 0; color: var(--arcade-ink); font: 900 24px/1.1 var(--heading-font, system-ui); font-variant-numeric: tabular-nums; }
+.vs-strip [data-highlight] dd { color: #2f6e2c; }
