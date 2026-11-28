@@ -50,6 +50,18 @@ export default function FlipLevelMap({ pack, onSelectLevel, onBack }) {
     el.scrollTop = Math.max(0, nodes[index].y * height - el.clientHeight / 2);
   }, [levels, nextId, nodes, height]);
 
+  // A locked stage answers a tap with what opens it, instead of doing nothing.
+  const [lockedNote, setLockedNote] = useState(null);
+  const noteTimer = useRef(null);
+  useEffect(() => () => clearTimeout(noteTimer.current), []);
+  const pick = (level, index) => {
+    if (isOpen(level)) { onSelectLevel(level.id); return; }
+    const prereq = levels.findIndex(other => other.id === level.requirements?.previousLevel);
+    setLockedNote(`Clear level ${prereq + 1} to open level ${index + 1}.`);
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setLockedNote(null), 2600);
+  };
+
   const dialog = useRef(null);
   const onKeyDown = useDialogBehavior(dialog, onBack);
   const yellow = MODE_THEMES.cube.accent;
@@ -67,6 +79,7 @@ export default function FlipLevelMap({ pack, onSelectLevel, onBack }) {
         </div>
         <div className="flip-map-stars" aria-label={`${earned} of ${levels.length * STARS} stars`}>{earned}<span aria-hidden="true">★</span></div>
       </header>
+      <p className="flip-map-note" role="status">{lockedNote}</p>
 
       <div ref={scroller} className="flip-map-scroll">
         <div className="flip-map-board" style={{ height }}>
@@ -93,14 +106,14 @@ export default function FlipLevelMap({ pack, onSelectLevel, onBack }) {
                 style={{ left: `${nodes[index].x * 100}%`, top: `${nodes[index].y * 100}%` }}>
                 {finale && <svg className="flip-map-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 14 L4 4 L9 9 L12 2 L15 9 L20 4 L22 14 Z" /></svg>}
                 <button type="button" className={`piece flip-map-piece${open ? '' : ' flip-map-piece--locked'}`}
-                  style={{ '--piece-color': open ? yellow : '#c9c6b4' }} disabled={!open}
-                  onClick={() => open && onSelectLevel(level.id)}
+                  style={{ '--piece-color': open ? yellow : '#c9c6b4' }} aria-disabled={!open || undefined}
+                  onClick={() => pick(level, index)}
                   aria-label={`${open ? (beaten ? 'Replay' : 'Play') : 'Locked'} level ${index + 1}: ${level.name}${beaten ? `, ${stars} of 3 stars` : ''}${beaten && Number.isInteger(stat?.bestFlips) ? `, best ${flipsWord(stat.bestFlips)}` : ''}`}>
                   <span className="piece-face"><span className="flip-map-number">{open ? index + 1 : '🔒'}</span></span>
                 </button>
                 {/* The label opens the level too: on a phone it is the bigger target.
-                    The piece stays the one accessible key. */}
-                <div className={`flip-map-label${open ? ' is-open' : ''}`} aria-hidden="true" onClick={() => open && onSelectLevel(level.id)}>
+                    The piece stays the one accessible key. A locked one says what opens it. */}
+                <div className={`flip-map-label${open ? ' is-open' : ''}`} aria-hidden="true" onClick={() => pick(level, index)}>
                   <strong>{level.name}</strong>
                   <span className="flip-map-scene">{SCENE_NAMES[level.background] ?? ''}</span>
                   <span className="flip-map-row">

@@ -32,3 +32,10 @@ export function nextStarLine(next, target, flips) {
   const stars = '★'.repeat(next.stars);
   return next.flips === 0 ? `${stars}: solve it with no flips at all.` : `${stars}: solve it in ${flipsWord(next.flips)} or fewer.`;
 }
+
+/** Free play's chips: the solve against the best on this size (flipFreeplayBest.js). */
+export function flipFreeplayRecords({ flips, previous, newBest, size }) {
+  if (previous == null) return [{ id: 'first', tone: 'gold', label: `First ${size}×${size} solve · ${flipsWord(flips)}` }];
+  if (newBest) return [{ id: 'best', tone: 'green', label: `New best · was ${flipsWord(previous)}` }];
+  return [{ id: 'best', tone: 'plain', label: `Best ${flipsWord(previous)} on ${size}×${size}` }];
+}
