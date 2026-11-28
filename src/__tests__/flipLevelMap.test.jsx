@@ -42,7 +42,7 @@ describe('FlipLevelMap', () => {
     expect(keys).toHaveLength(10);
     expect(keys[0].getAttribute('aria-label')).toBe('Replay level 1: First Flip, 3 of 3 stars, best 1 flip');
     expect(keys[2].getAttribute('aria-label')).toMatch(/^Play level 3/);
-    expect(keys[3].disabled).toBe(true);
+    expect(keys[3].getAttribute('aria-disabled')).toBe('true');
     expect(host.querySelector('.flip-map-stage--next').textContent).toMatch(/Twin Trouble/);
     expect(host.textContent).toMatch(/Best 1 flip(?!s)/);
     expect(host.textContent).toMatch(/5★/);
@@ -53,6 +53,11 @@ describe('FlipLevelMap', () => {
     act(() => host.querySelectorAll('.flip-map-label')[1].click());
     act(() => host.querySelectorAll('.flip-map-label')[5].click());
     expect(picked).toEqual([603, 602]);
+    // A locked stage says what opens it.
+    expect(host.querySelector('.flip-map-note').textContent).toBe('Clear level 5 to open level 6.');
+    act(() => keys[3].click());
+    expect(picked).toEqual([603, 602]);
+    expect(host.querySelector('.flip-map-note').textContent).toBe('Clear level 3 to open level 4.');
     host.remove();
   });
 });
