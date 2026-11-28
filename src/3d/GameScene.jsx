@@ -24,6 +24,7 @@ import { BACKGROUNDS, getBackgroundUrl, STORY_ENVIRONMENTS } from '../utils/back
 import TurnGuide from '../teach/TurnGuide.jsx';
 import AntipodalPairHighlight, { PairHighlightWarmup } from './AntipodalPairHighlight.jsx';
 import FlipCheckMarks from './FlipCheckMarks.jsx';
+import { flipFreeplayActive } from '../game/flipRelapse.js';
 import WormholeWarpFX from './WormholeWarpFX.jsx';
 import { usesWormRideCamera } from '../worm/wormCameraMode.js';
 import AntipodalPiP from './AntipodalPiP.jsx';
@@ -117,11 +118,10 @@ const SceneBackdrop = React.memo(function SceneBackdrop({ levelBackground, inLev
         <InteractivePhotoBackground files={getBackgroundUrl(storyEnvFile)} />
       </ErrorBoundary3D>
     )}
-    {/* Free play: Black Hole */}
+    {/* Free play: Projectiscope */}
     {!inLevel && theme === 'projectiscope' && (
       <ErrorBoundary3D><ProjectiscopeBackground design={projectiscopeDesign} /></ErrorBoundary3D>
     )}
-    {!inLevel && theme === 'blackhole' && <BlackHoleEnvironment flipTrigger={pulse} />}
     {/* Free play: Nebula */}
     {!inLevel && theme === 'nebula' && (
       <NebulaEnvironment variant="game" pulseTrigger={pulse} speed={0.5}
@@ -184,7 +184,7 @@ export default function GameScene({
     solveModeActive,
     solveHighlights,
     kociembaLayerHighlight,
-    demoLearnGuide, flipHint, cubeTurnWarning, flipLevelWarming,
+    demoLearnGuide, flipHint, cubeTurnWarning, flipLevelWarming, flipFreeplay,
     size,
     cubies,
     wormHealerMode,
@@ -203,6 +203,7 @@ export default function GameScene({
     solveHighlights: s.solveHighlights,
     kociembaLayerHighlight: s.kociembaLayerHighlight,
     flipHint: s.flipHint,
+    flipFreeplay: flipFreeplayActive(s),
     flipLevelWarming: s.currentLevelData?.scoring === 'flips' && !s.hasShuffled,
     cubeTurnWarning: s.flipRun?.cubeTurn ?? null,
     demoLearnGuide: s.demoMode && s.demoStep === 'learn-to-solve',
@@ -395,7 +396,7 @@ export default function GameScene({
 
         {flipHint?.kind === 'turn' && !animState && <TurnGuide axis={flipHint.axis} sliceIndex={flipHint.sliceIndex} dir={flipHint.dir}
           size={size} reduced={isMobile || perfReducedFX} turning={false} />}
-        {currentLevelData?.scoring === 'flips' && <FlipCheckMarks />}
+        {(currentLevelData?.scoring === 'flips' || flipFreeplay) && <FlipCheckMarks warm={flipLevelWarming} />}
         {/* While a Flip level is briefing and making its opening turns, draw its
             guides, rings and pair highlight at zero opacity: their programs link
             then, not in the frame the player opens the hint or makes a first flip.
@@ -403,7 +404,6 @@ export default function GameScene({
             its program, and the real guide would link it all over again. */}
         {currentLevelData?.scoring === 'flips' && <group name="flip-level-warmup" visible={flipLevelWarming}>
           <TurnGuide axis="col" sliceIndex={0} dir={1} size={size} reduced={isMobile || perfReducedFX} turning={false} warm />
-          <FlipCheckMarks warm />
           <PairHighlightWarmup />
         </group>}
         {/* The layer the cube is about to turn on its own, in the danger colour. */}

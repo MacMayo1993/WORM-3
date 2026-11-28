@@ -58,7 +58,6 @@ export function stepCubeTurns(run, level, size) {
     run.cubeTurn = null;
     run.nextCubeTurn = run.elapsed + every;
     run.cubeTurns += 1;
-    run.lastCubeTurnAt = run.elapsed; // the HUD's "Turned" tick (flipHud.js)
     return { axis: turn.axis, sliceIndex: turn.sliceIndex, dir: turn.dir };
   }
   return null;

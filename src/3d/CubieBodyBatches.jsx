@@ -8,7 +8,10 @@ import { CubieBodyBatchContext } from './cubieBodyBatchContext.js';
 // the other modes' opaque bodies join it too, one draw per look instead of one per
 // piece. Only WORM passes `materialFor` (the exterior portal bore).
 export function CubieBodyBatchProvider({ enabled, materialFor, children }) {
-  const pool = useMemo(() => enabled ? createCubieBodyBatches(4096, materialFor) : null, [enabled, materialFor]);
+  const size = useGameStore(s => s.size);
+  // CubeAssembly mounts at most one body per cubie on the outside of the cube.
+  const capacity = size ** 3 - Math.max(0, size - 2) ** 3;
+  const pool = useMemo(() => enabled ? createCubieBodyBatches(capacity, materialFor) : null, [enabled, capacity, materialFor]);
   useLayoutEffect(() => () => pool?.dispose(), [pool]);
   // Priority 0: after slice turns, raised pieces and live expansion (negative
   // priorities) have moved the cubies, and after the exterior's visibility is set.

@@ -48,6 +48,7 @@ it.each([3, 6, 10, 11, 14, 15])('keeps the actual lattice and raised corner alig
     const chassis = scene.getObjectByName('mega-chassis');
     const shellCount = size ** 3 - (size - 2) ** 3 - 1; // raised corner has its own translucent body
     expect(shell?.count ?? 0).toBe(size >= 15 ? 0 : shellCount);
+    expect(shell.instanceMatrix.count).toBe(shellCount + 1);
     const initialObjects = [];
     scene.traverse(object => initialObjects.push(object));
     for (const [frame, next] of [0.01, 0.07, 0.15, 0.27, 0.6, 0.2, 0.03, 0, 0.01, 0.6, 0].entries()) {

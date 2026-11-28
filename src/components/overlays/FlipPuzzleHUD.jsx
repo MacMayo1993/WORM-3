@@ -6,7 +6,7 @@
 // 44 px keys, so it no longer wraps text links over the cube on a phone.
 import React, { useEffect, useMemo, useState } from 'react';
 import { useGameStore, selectEffectiveFlipCap } from '../../hooks/useGameStore.js';
-import { scarredPairs, showingRelapseLesson } from '../../game/flipRelapse.js';
+import { scarredPairs, relapseEnabled, showingRelapseLesson } from '../../game/flipRelapse.js';
 import { flipNextEvent, checkLabel } from '../../game/flipHud.js';
 import { flipHint, hintLine } from '../../levels/flipHint.js';
 import { flipCheckTiles } from '../../game/flipCheck.js';
@@ -34,9 +34,9 @@ export default function FlipPuzzleHUD({ level }) {
   const [hint, setHint] = useState(false);
   const run = useGameStore(s => s.flipRun);
   const lesson = useGameStore(showingRelapseLesson);
-  const relapseLive = useGameStore(s => scarredPairs(s.cubies, s.size, selectEffectiveFlipCap(s))
+  const turning = useGameStore(s => !!s.pendingMove?.isCubeTurn);
+  const relapseLive = useGameStore(s => relapseEnabled(s) && scarredPairs(s.cubies, s.size, selectEffectiveFlipCap(s))
     .some(p => !(s.flipRun.cooldowns[p.id] > s.flipRun.elapsed || s.flipRun.cooldowns[p.twinId] > s.flipRun.elapsed)));
-  const relapseOn = useGameStore(s => (level ? !!level.relapse : !!s.settings?.flipRelapse));
   const cubies = useGameStore(s => s.cubies);
   const size = useGameStore(s => s.size);
   const cap = useGameStore(selectEffectiveFlipCap);
@@ -50,7 +50,7 @@ export default function FlipPuzzleHUD({ level }) {
   const best = useMemo(() => (level ? null : flipFreeplayBest(size)), [level, size]);
   useEffect(() => { useGameStore.setState({ flipHint: step }); }, [step]);
   useEffect(() => () => useGameStore.setState({ flipHint: null, flipCheck: false }), []);
-  const event = flipNextEvent(run, level, { relapse: relapseOn && (relapseLive || lesson), lesson });
+  const event = flipNextEvent(run, level, { relapse: relapseLive || lesson, lesson, turning });
   const last = run.event && run.elapsed - run.event.at < 4000 ? run.event : null;
   const par = level?.flipPar;
   const over = par != null && run.flips > par;

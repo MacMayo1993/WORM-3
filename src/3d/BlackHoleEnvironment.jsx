@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState, useEffect } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -9,10 +9,10 @@ import * as THREE from 'three';
 export default function BlackHoleEnvironment({ flipTrigger = 0, zoom = 1.65, orbitStrength = 0.03, tint = null }) {
   const sphereRef = useRef();
   const materialRef = useRef();
-  const [pulseIntensity, setPulseIntensity] = useState(0);
+  const pulse = useRef(0);
 
   useEffect(() => {
-    if (flipTrigger > 0) setPulseIntensity(1.0);
+    if (flipTrigger > 0) pulse.current = 1;
   }, [flipTrigger]);
 
   // Custom shader for smooth black hole effect
@@ -317,7 +317,7 @@ export default function BlackHoleEnvironment({ flipTrigger = 0, zoom = 1.65, orb
   useFrame((state, delta) => {
     if (materialRef.current) {
       materialRef.current.uniforms.time.value = state.clock.elapsedTime;
-      materialRef.current.uniforms.pulseIntensity.value = pulseIntensity;
+      materialRef.current.uniforms.pulseIntensity.value = pulse.current;
       materialRef.current.uniforms.zoom.value = zoom;
       if (tint) materialRef.current.uniforms.uTint.value.set(tint[0], tint[1], tint[2]);
 
@@ -330,9 +330,7 @@ export default function BlackHoleEnvironment({ flipTrigger = 0, zoom = 1.65, orb
     }
 
     // Decay pulse intensity smoothly
-    if (pulseIntensity > 0) {
-      setPulseIntensity((prev) => Math.max(0, prev - delta * 2.5)); // Decay over ~0.4 seconds
-    }
+    pulse.current = Math.max(0, pulse.current - delta * 2.5);
   });
 
   return (

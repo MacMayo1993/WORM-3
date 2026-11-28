@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createWorldTransformTracker } from './worldTransformTracker.js';
-import { setInstanceCount, uploadInstancePrefix } from './instanceUploads.js';
+import { setInstanceCount, uploadInstanceRange } from './instanceUploads.js';
 
 // WORM's see-through cubie shells, drawn as one instanced mesh per look.
 //
@@ -69,6 +69,7 @@ export function createCubieBodyBatches(capacity = 4096, materialFor = material =
       return () => entries.delete(entry);
     },
     setShadows(on) {
+      if (shadows === !!on) return;
       shadows = !!on;
       for (const { mesh } of batches.values()) mesh.castShadow = mesh.receiveShadow = shadows;
     },
@@ -118,7 +119,7 @@ export function createCubieBodyBatches(capacity = 4096, materialFor = material =
         // Only see-through bodies need painter's order; opaque ones keep their slots,
         // so a still cube uploads nothing.
         if (camera && mesh.material.transparent) items.sort(byFarthestFirst);
-        let dirty = false;
+        let firstWrite = items.length, endWrite = 0;
         for (let slot = 0; slot < items.length; slot++) {
           const entry = items[slot];
           if (owners[slot] === entry && entry.written === entry.version && entry.writtenRoot === rootVersion) continue;
@@ -127,11 +128,12 @@ export function createCubieBodyBatches(capacity = 4096, materialFor = material =
           owners[slot] = entry;
           entry.written = entry.version;
           entry.writtenRoot = rootVersion;
-          dirty = true;
+          firstWrite = Math.min(firstWrite, slot);
+          endWrite = slot + 1;
         }
         owners.length = items.length;
         setInstanceCount(mesh, items.length);
-        if (dirty) uploadInstancePrefix(mesh.instanceMatrix, items.length);
+        uploadInstanceRange(mesh.instanceMatrix, firstWrite, endWrite);
       }
     },
     dispose() {

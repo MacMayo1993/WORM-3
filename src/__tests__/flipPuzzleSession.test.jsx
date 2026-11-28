@@ -122,10 +122,12 @@ it('turns a layer on its own on a cube-turn level, without counting a move or le
   const { pendingMove, animState } = useGameStore.getState();
   expect(pendingMove).toMatchObject({ isCubeTurn: true, isShuffle: true });
   expect(animState).toBeTruthy();
+  expect(useGameStore.getState().flipRun.lastCubeTurnAt).toBeUndefined();
   act(() => input.handleAnimComplete());
   const after = useGameStore.getState();
   expect(after.cubies).not.toBe(before);
   expect(after.moves).toBe(1);
   expect(after.moveHistory).toEqual([]);
   expect(after.flipRun.cubeTurns).toBe(1);
+  expect(after.flipRun.lastCubeTurnAt).toBe(after.flipRun.elapsed);
 });

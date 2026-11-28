@@ -150,7 +150,7 @@ export function useAnimation() {
           pendingMove: null,
           // A Flip level's own turn is the cube's move, not the player's: Undo
           // cannot take it back, and no earlier checkpoint may restore past it.
-          ...(pm.isCubeTurn && { moveHistory: [] }),
+          ...(pm.isCubeTurn && { moveHistory: [], flipRun: { ...state.flipRun, lastCubeTurnAt: state.flipRun.elapsed } }),
         }));
         pendingMoveRef.current = null;
 
