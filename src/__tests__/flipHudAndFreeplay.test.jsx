@@ -33,7 +33,9 @@ describe('the HUD’s one clock', () => {
     expect(flipNextEvent(run, level).kind).toBe('turning');
     run.elapsed += 2000;
     expect(stepCubeTurns(run, level, 3)).not.toBeNull();
-    expect(run.lastCubeTurnAt).toBe(run.elapsed);
+    expect(run.lastCubeTurnAt).toBeUndefined();
+    expect(flipNextEvent(run, level, { turning: true }).label).toBe('Turning!');
+    run.lastCubeTurnAt = run.elapsed; // the slice animation commits
     expect(flipNextEvent(run, level)).toMatchObject({ kind: 'turned', label: 'Turned' });
     run.elapsed += TURNED_MS;
     expect(flipNextEvent(run, level)).toMatchObject({ kind: 'turn', label: 'Turn 18s' });
@@ -61,6 +63,13 @@ describe('Flip Cube free play: fewest flips', () => {
     expect(flipFreeplayRecords({ flips: 2, previous: null, newBest: true, size: 3 })[0].label).toBe('First 3×3 solve · 2 flips');
     expect(flipFreeplayRecords({ flips: 1, previous: 2, newBest: true, size: 3 })[0].label).toBe('New best · was 2 flips');
     expect(flipFreeplayRecords({ flips: 3, previous: 2, newBest: false, size: 3 })[0].label).toBe('Best 2 flips on 3×3');
+  });
+
+  it.each(['42', '"old"', '[]', '{"3":-1}', '{'])('recovers a free-play record from a malformed save (%s)', raw => {
+    localStorage.setItem('worm3_flip_free_best', raw);
+    expect(flipFreeplayBest(3)).toBeNull();
+    expect(recordFlipFreeplaySolve(3, 0)).toMatchObject({ previous: null, best: 0 });
+    expect(flipFreeplayBest(3)).toBe(0);
   });
 
   let root, input, before;

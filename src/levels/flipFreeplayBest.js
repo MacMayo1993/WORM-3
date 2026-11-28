@@ -6,18 +6,25 @@
 const KEY = 'worm3_flip_free_best';
 
 function read() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  } catch { return {}; }
+}
+
+function validBest(best) {
+  return Number.isInteger(best) && best >= 0 ? best : null;
 }
 
 /** The fewest flips a free-play solve has taken on this size, or null. */
 export function flipFreeplayBest(size) {
-  const best = read()[size];
-  return Number.isInteger(best) ? best : null;
+  return validBest(read()[size]);
 }
 
 /** Records a free-play solve; returns what the win card shows. */
 export function recordFlipFreeplaySolve(size, flips) {
-  const all = read(), previous = Number.isInteger(all[size]) ? all[size] : null;
+  const all = read();
+  const previous = validBest(all[size]);
   const newBest = previous === null || flips < previous;
   if (newBest) {
     all[size] = flips;

@@ -20,10 +20,11 @@ const turnWords = s => `the cube turns a layer in ${s} seconds`;
  * `relapse`: relapse rolls are live (there is a scarred pair to roll).
  * `lesson`: the relapse lesson is showing (its own short clock).
  */
-export function flipNextEvent(run, level, { relapse = false, lesson = false } = {}) {
+export function flipNextEvent(run, level, { relapse = false, lesson = false, turning = false } = {}) {
   const elapsed = run.elapsed;
   const turns = level?.cubeTurns && run.nextCubeTurn != null ? level.cubeTurns : null;
-  if (turns && run.cubeTurn) return { kind: 'turning', label: 'Turning!', fraction: 1, aria: 'The cube is about to turn a layer' };
+  if (turns && (turning || run.cubeTurn)) return { kind: 'turning', label: 'Turning!', fraction: 1,
+    aria: turning ? 'The cube is turning a layer' : 'The cube is about to turn a layer' };
   if (turns && run.lastCubeTurnAt != null && elapsed - run.lastCubeTurnAt < TURNED_MS) {
     return { kind: 'turned', label: 'Turned', fraction: 1, aria: 'The cube has turned a layer' };
   }

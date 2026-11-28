@@ -1,5 +1,5 @@
 import { CHROME_TILE_FINISH } from './cubeViewStyles.js';
-import { uploadInstancePrefix, uploadInstanceRange } from './instanceUploads.js';
+import { uploadInstanceRange } from './instanceUploads.js';
 import { PadProvider } from './PadSprings.jsx';
 import { TileSurfaceProvider } from './TileSurfaceInstances.jsx';
 import { createWorldTransformTracker } from './worldTransformTracker.js';
@@ -89,8 +89,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
       : new Material({ ...sticker, envMapIntensity: 0.3 });
     const mat = exteriorPortals?.materialFor(source) ?? source;
     const mesh = new THREE.InstancedMesh(geo, mat, MAX_INSTANCES);
-    // Render all MAX_INSTANCES slots; unused ones are zeroed out (invisible).
-    mesh.count = MAX_INSTANCES;
+    mesh.count = 0;
     mesh.frustumCulled = false; // world-space AABB would be wrong anyway
     mesh.name = chrome ? 'ChromeStickerInstanceMesh' : 'StickerInstanceMesh';
     // Disable raycasting — zero-scale matrices produce degenerate inverse matrices
@@ -126,9 +125,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
   const registryRef = useRef(new Map());
   const nextIdRef = useRef(0);
   // Slots are handed out from the top of this stack and returned on unregister.
-  const freeSlotsRef = useRef(
-    Array.from({ length: MAX_INSTANCES }, (_, i) => MAX_INSTANCES - 1 - i)
-  );
+  const freeSlots = useMemo(() => Array.from({ length: MAX_INSTANCES }, (_, i) => MAX_INSTANCES - 1 - i), []);
   // Set of slot indices that have already had _zeroMatrix written this render
   // cycle.  Prevents re-uploading an already-blank matrix every frame for slots
   // that are registered but currently non-instanced (biome, shader, glass, etc.).
@@ -138,7 +135,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
   // Initialised to NaN so the first upload always fires (NaN !== anything).
   // THREE.Color channels are doubles: Float32 rounded them and made unchanged
   // colors compare unequal, uploading the whole color buffer again each frame.
-  const lastColorsRef = useRef(new Float64Array(MAX_INSTANCES * 3).fill(NaN));
+  const lastColors = useMemo(() => new Float64Array(MAX_INSTANCES * 3).fill(NaN), []);
   const transformTracker = useMemo(() => createWorldTransformTracker(), []);
   // Per-slot cached world matrix — 16 floats per slot.  Compared before each
   // setMatrixAt; the matrix write (and the whole-buffer instanceMatrix GPU
@@ -148,7 +145,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
   // cube matrices come from rotations/sqrt and aren't float32-exact, so a float32
   // cache would mis-compare every frame and never skip.  NaN-seeded so the first
   // upload always fires.
-  const lastMatricesRef = useRef(new Float64Array(MAX_INSTANCES * 16).fill(NaN));
+  const lastMatrices = useMemo(() => new Float64Array(MAX_INSTANCES * 16).fill(NaN), []);
 
   // ── Public API ──────────────────────────────────────────────────────────────
 
@@ -169,7 +166,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
    * @returns {number} instanceId  (pass to unregister on unmount)
    */
   const register = useCallback((groupRef, colorRef, isInstancedRef, frames = null) => {
-    const slot = freeSlotsRef.current.pop();
+    const slot = freeSlots.pop();
     if (slot === undefined) {
       console.warn('[StickerInstances] slot pool exhausted — sticker will not be batched');
       return -1;
@@ -179,30 +176,30 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
     // Only submit slots that can contain a live sticker. Keeping mesh.count at
     // the 2,048-slot capacity made the GPU process hundreds of empty instances
     // every frame on ordinary cubes and almost 700 empty instances in Mega Mode.
-    instanceMesh.count = Math.max(instanceMesh.count === MAX_INSTANCES ? 0 : instanceMesh.count, slot + 1);
+    instanceMesh.count = Math.max(instanceMesh.count, slot + 1);
     // Seed the per-instance color so the first frame shows the correct colour.
     if (colorRef.current) {
       instanceMesh.setColorAt(slot, colorRef.current);
-      uploadInstancePrefix(instanceMesh.instanceColor, instanceMesh.count);
+      uploadInstanceRange(instanceMesh.instanceColor, slot, slot + 1);
       // Cache the seeded color so the first useFrame skips the redundant upload.
       const base = slot * 3;
-      const lc = lastColorsRef.current;
+      const lc = lastColors;
       lc[base] = colorRef.current.r;
       lc[base + 1] = colorRef.current.g;
       lc[base + 2] = colorRef.current.b;
     }
     return id;
-  }, [instanceMesh]);
+  }, [instanceMesh, freeSlots, lastColors]);
 
   /** Remove a sticker from the batch and recycle its slot. */
   const unregister = useCallback((id) => {
     const entry = registryRef.current.get(id);
     if (!entry) return;
     instanceMesh.setMatrixAt(entry.slot, _zeroMatrix);
-    uploadInstancePrefix(instanceMesh.instanceMatrix, instanceMesh.count);
+    uploadInstanceRange(instanceMesh.instanceMatrix, entry.slot, entry.slot + 1);
     zeroedSlotsRef.current.delete(entry.slot);
     registryRef.current.delete(id);
-    freeSlotsRef.current.push(entry.slot);
+    freeSlots.push(entry.slot);
     if (entry.slot === instanceMesh.count - 1) {
       let highestSlot = -1;
       for (const registered of registryRef.current.values()) {
@@ -212,14 +209,14 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
     }
     // Invalidate the cached color so the recycled slot uploads correctly on first use.
     const base = entry.slot * 3;
-    lastColorsRef.current[base] = NaN;
-    lastColorsRef.current[base + 1] = NaN;
-    lastColorsRef.current[base + 2] = NaN;
+    lastColors[base] = NaN;
+    lastColors[base + 1] = NaN;
+    lastColors[base + 2] = NaN;
     // Invalidate the cached matrix too — we just wrote _zeroMatrix into the slot,
     // so a future owner (or reactivation) must re-upload its real matrix.
     const mbase = entry.slot * 16;
-    lastMatricesRef.current.fill(NaN, mbase, mbase + 16);
-  }, [instanceMesh]);
+    lastMatrices.fill(NaN, mbase, mbase + 16);
+  }, [instanceMesh, freeSlots, lastColors, lastMatrices]);
 
   // ── Per-frame update ────────────────────────────────────────────────────────
   // Priority 0 (default). Frame ordering is guaranteed as follows:
@@ -262,7 +259,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
           // this sticker reactivates its real (possibly unchanged) matrix must be
           // re-uploaded rather than skipped as "unchanged".
           const mbase = slot * 16;
-          lastMatricesRef.current.fill(NaN, mbase, mbase + 16);
+          lastMatrices.fill(NaN, mbase, mbase + 16);
           if (slot < mLo) mLo = slot;
           if (slot > mHi) mHi = slot;
           zeroedSlotsRef.current.add(slot);
@@ -279,7 +276,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
         ? frameWorldVersion(entry, entry.frames, anchor, transformTracker.update(entry.frames.tile.parent))
         : transformTracker.update(anchor);
       const mbase = slot * 16;
-      const lm = lastMatricesRef.current;
+      const lm = lastMatrices;
       if (entry.worldVersion !== worldVersion || Number.isNaN(lm[mbase])) {
         const me = groupRef.current.matrixWorld.elements;
         instanceMesh.setMatrixAt(slot, groupRef.current.matrixWorld);
@@ -294,7 +291,7 @@ function StickerBatch({ children, exteriorPortals, chrome = false }) {
       // every frame when colors are stable (which is the common case at rest).
       if (colorRef.current) {
         const base = slot * 3;
-        const lc = lastColorsRef.current;
+        const lc = lastColors;
         const { r, g, b } = colorRef.current;
         if (lc[base] !== r || lc[base + 1] !== g || lc[base + 2] !== b) {
           instanceMesh.setColorAt(slot, colorRef.current);

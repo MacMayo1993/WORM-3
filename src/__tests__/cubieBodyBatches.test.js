@@ -135,3 +135,20 @@ it('tracks world transforms and visibility once per frame from the same cache', 
   expect(tracker.visible(leaf)).toBe(false);
   expect(tracker.visible(null)).toBe(true);
 });
+
+it('uploads just the moving body, merging writes the renderer has not consumed', () => {
+  const { pool, anchors } = board(8);
+  pool.update();
+  const matrices = pool.group.children[0].instanceMatrix;
+  matrices.clearUpdateRanges();
+  anchors[10].position.y += 1;
+  pool.update();
+  expect(matrices.updateRanges).toEqual([{ start: 160, count: 16 }]);
+  anchors[12].position.y += 1;
+  pool.update();
+  expect(matrices.updateRanges).toEqual([{ start: 160, count: 48 }]);
+  matrices.clearUpdateRanges();
+  pool.update();
+  expect(matrices.updateRanges).toEqual([]);
+  pool.dispose();
+});
