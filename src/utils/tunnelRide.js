@@ -13,8 +13,10 @@ export const TUNNEL_RIDE_WIDTH = 0.36;
 export const TUNNEL_RIDE_SEAT = 0.6;
 // The aperture is already wider than this gauge. Pinching the floor to zero
 // at the mouth left the first body beads hanging over an invisible track.
+// A trefoil route never squeezes through a core tile: its lane, and the body
+// fitted to it, keep the full width the whole way.
 export const tunnelRideWidthAt = (path, arc, dockWidth, mouthWidth = TUNNEL_RIDE_WIDTH) =>
-  tunnelGaugeAt(tunnelArmFractionAt(path, arc), mouthWidth, dockWidth);
+  path.route === 'trefoil' ? mouthWidth : tunnelGaugeAt(tunnelArmFractionAt(path, arc), mouthWidth, dockWidth);
 const a = new THREE.Vector3(), b = new THREE.Vector3();
 const prev = new THREE.Vector3(), next = new THREE.Vector3();
 const rotation = new THREE.Quaternion();
@@ -27,7 +29,9 @@ export function tunnelRideTwistAt(path, arc) {
   const core = tunnelRideCoreArc(path);
   // Complete the half-turn inside the solid center cube, leaving both exposed
   // arms untwisted. The body uses this exact frame, including reverse visits.
-  const halfSpan = Math.max(1e-6, (path.legLen[2] + path.legLen[3]) * 0.35);
+  // A trefoil route has no core to hide it in: roll over most of the bend.
+  const span = path.route === 'trefoil' ? path.legLen[1] + path.legLen[2] + path.legLen[3] + path.legLen[4] : path.legLen[2] + path.legLen[3];
+  const halfSpan = Math.max(1e-6, span * 0.35);
   return THREE.MathUtils.smoothstep(arc, core - halfSpan, core + halfSpan);
 }
 

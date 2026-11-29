@@ -30,6 +30,7 @@
 // so the leg table is built once into the path object and only ever read.
 
 import * as THREE from 'three';
+import { writeTrefoilControlPoints, trefoilLegPointInto, trefoilLegTangentInto } from './trefoilRoute.js';
 
 /** Half-width of the antipodal core cube at the centre (VoidCore.jsx). */
 export const TUNNEL_MINI_FACE_R = 0.2125;
@@ -246,6 +247,13 @@ export const makeTunnelPath = () => {
     buildInputs: Array.from({ length: 7 }, () => new THREE.Vector3()),
     buildMask: -1,
     version: 0,
+    // 'core' (docks on the antipodal core, crosses its centre) or 'trefoil'
+    // (trefoilRoute.js: a branch of the pierced trefoil, round the core).
+    route: 'core',
+    // Legs 1–4 of a trefoil route: its dense spline (trefoilRoute.js), made on first use.
+    trefoil: null,
+    // The trefoil route's identity and live rotations, cached by value too.
+    routeKey: new Float64Array(16),
     // Control points, mouth to mouth.
     vStart: new THREE.Vector3(),   // entry sticker surface
     throatA: new THREE.Vector3(),  // straight down the entry tile's normal
@@ -322,6 +330,7 @@ export function buildTunnelPathInto(path, vStart, n1, vEnd, n2, dockA = null, do
   if (coreCenter) inputs[6].copy(coreCenter);
   path.buildMask = mask;
   path.version++;
+  path.route = 'core';
   path.vStart.copy(vStart);
   path.vEnd.copy(vEnd);
   path.nStart.copy(n1).normalize();
@@ -358,7 +367,43 @@ export function buildTunnelPathInto(path, vStart, n1, vEnd, n2, dockA = null, do
   path.legC2[2].copy(path.core).addScaledVector(_coreTangent, -coreHandle);
   path.legC1[3].copy(path.core).addScaledVector(_coreTangent, coreHandle);
   path.legC2[3].copy(path.midB).addScaledVector(path.nEnd, -coreHandle);
+  return finishTunnelPath(path);
+}
 
+const TREFOIL_MASK = 16;
+const writeRouteKey = (key, route, size, qA, qB) => {
+  key[0] = route.axis; key[1] = route.u; key[2] = route.v; key[3] = route.forward ? 1 : 0;
+  key[4] = route.rotA; key[5] = route.rotB; key[6] = size;
+  if (qA) { key[7] = qA.x; key[8] = qA.y; key[9] = qA.z; key[10] = qA.w; } else { key[7] = key[8] = key[9] = 0; key[10] = 1; }
+  if (qB) { key[11] = qB.x; key[12] = qB.y; key[13] = qB.z; key[14] = qB.w; } else { key[11] = key[12] = key[13] = 0; key[14] = 1; }
+};
+const _routeKey = new Float64Array(16);
+
+/**
+ * Fill `path` with the trefoil route (trefoilRoute.js) between two mouths. Same
+ * mouths, normals and contract as buildTunnelPathInto; `route` comes from
+ * resolveTrefoilRouteInto, and `qA`/`qB` are each mouth's live slice rotation in
+ * cube space (null at rest). Falls back to the core route for an invalid route.
+ */
+export function buildTrefoilTunnelPathInto(path, vStart, n1, vEnd, n2, route, size, qA = null, qB = null) {
+  if (!route?.valid) return buildTunnelPathInto(path, vStart, n1, vEnd, n2);
+  const inputs = path.buildInputs;
+  writeRouteKey(_routeKey, route, size, qA, qB);
+  let same = path.buildMask === TREFOIL_MASK && inputs[0].equals(vStart) && inputs[1].equals(n1)
+    && inputs[2].equals(vEnd) && inputs[3].equals(n2);
+  for (let i = 0; same && i < 15; i++) same = path.routeKey[i] === _routeKey[i];
+  if (same) return path;
+  inputs[0].copy(vStart); inputs[1].copy(n1); inputs[2].copy(vEnd); inputs[3].copy(n2);
+  path.routeKey.set(_routeKey);
+  path.buildMask = TREFOIL_MASK;
+  path.version++;
+  path.route = 'trefoil';
+  writeTrefoilControlPoints(path, route, vStart, n1, vEnd, n2, size, qA, qB);
+  return finishTunnelPath(path);
+}
+
+/** Arc tables, parameter spans and paces from a path's control points. */
+function finishTunnelPath(path) {
   let total = 0;
   for (let i = 0; i < LEG_COUNT; i++) {
     const lut = path.legArc[i];
@@ -430,6 +475,7 @@ function setLegPaces(path) {
 // consumer (rider, camera, ribbon and resting cord) samples this same curve.
 function legPointInto(out, path, leg, t) {
   if (leg === 0 || leg === 5) return out.lerpVectors(path.legA[leg], path.legB[leg], t);
+  if (path.route === 'trefoil') return trefoilLegPointInto(out, path, leg, t);
   const v = 1 - t;
   return out.copy(path.legA[leg]).multiplyScalar(v * v * v)
     .addScaledVector(path.legC1[leg], 3 * v * v * t)
@@ -446,6 +492,7 @@ function legParameter(path, leg, fraction) {
 }
 function legTangentInto(out, path, leg, t) {
   if (leg === 0 || leg === 5) return out.subVectors(path.legB[leg], path.legA[leg]).normalize();
+  if (path.route === 'trefoil') return trefoilLegTangentInto(out, path, leg, t);
   const v = 1 - t;
   out.copy(path.legA[leg]).multiplyScalar(-v * v)
     .addScaledVector(path.legC1[leg], v * v - 2 * v * t)
@@ -565,6 +612,8 @@ function ribbonFracForU(path, u, leg) {
 /** Write the ribbon's centre position at u ∈ [0,1] (arm A: u<0.5, arm B: u>0.5). */
 export function tunnelPathRibbonInto(out, path, u) {
   const c = u < 0 ? 0 : u > 1 ? 1 : u;
+  // A trefoil route has no core to hide: its band runs the whole way.
+  if (path.route === 'trefoil') return tunnelPathArcPointInto(out, path, c * path.total);
   const leg = ribbonLegForU(path, c);
   return legPointInto(out, path, leg, legParameter(path, leg, ribbonFracForU(path, c, leg)));
 }
@@ -572,6 +621,7 @@ export function tunnelPathRibbonInto(out, path, u) {
 /** Write the continuous unit tangent of the ribbon at u ∈ [0,1]. */
 export function tunnelPathRibbonTangentInto(out, path, u) {
   const c = Math.max(0, Math.min(1, u));
+  if (path.route === 'trefoil') return tunnelPathArcTangentInto(out, path, c * path.total);
   const leg = ribbonLegForU(path, c);
   return legTangentInto(out, path, leg, legParameter(path, leg, ribbonFracForU(path, c, leg)));
 }

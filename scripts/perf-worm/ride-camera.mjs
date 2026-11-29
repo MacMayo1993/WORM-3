@@ -59,6 +59,11 @@ try {
     cubies = flipStickerPair(cubies, size, pos.x, pos.y, pos.z, pos.dirKey, buildManifoldGridMap(cubies, size));
     store.setState({ cubies, wormStoryStarted: true, wormPaused: true, wormPowerups: [], wormSpecials: [] });
   }, +(args.scramble || 0));
+  // --route=trefoil: ride the player's trefoil route instead of the core route
+  // (Settings → Tunnel route; App publishes it before the ride starts).
+  if (args.route) {
+    await page.evaluate(route => window.__store.setState(s => ({ settings: { ...s.settings, wormTunnelRoute: route } })), String(args.route));
+  }
   await page.waitForTimeout(2500);
   if (args.attrib) {
     await page.evaluate(`(${fs.readFileSync(path.join(root, 'scripts/perf-worm/inpage.js'), 'utf8')})()`);

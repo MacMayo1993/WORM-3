@@ -21,6 +21,7 @@ import { TUNNEL_MINI_FACE_R, TUNNEL_CORE_TILE, TUNNEL_CORE_STICKER_OFFSET, tunne
 import { ANTIPODAL_COLOR } from '../utils/constants.js';
 import { rubiksFinish } from './rubiksPiece.js';
 import { bodyMaterialProps, CLASSIC_BODY_MODES, CLASSIC_BODY_COAT, CHROME_TILE_FINISH } from './cubeViewStyles.js';
+import { isTrefoilRoute } from '../utils/trefoilRoute.js';
 
 /** Half-width of the core, where the tunnels dock. */
 export const CORE_HALF = TUNNEL_MINI_FACE_R;
@@ -125,6 +126,8 @@ export const CORE_INTERIOR_FILL = 0.85;
  * the core inside the hollow of a `size` cube.
  */
 export function coreZoomLimit(dock, size) {
+  // A trefoil ride goes round the core, not into it: nothing to swell toward.
+  if (isTrefoilRoute()) return 1;
   const h = (size / 2 - CORE_ZOOM_MARGIN) * CORE_INTERIOR_FILL, r = CORE_HALF;
   let g = CORE_ZOOM_MAX;
   for (const d of [dock.x, dock.y, dock.z]) {

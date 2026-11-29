@@ -14,9 +14,11 @@ import { burrowPair } from '../worm/burrowBridge.js';
 import * as THREE from 'three';
 import { TUNNEL_ANCHOR_OFFSET } from '../utils/constants.js';
 import { useGameStore, selectEffectiveFlipCap } from '../hooks/useGameStore.js';
+import { isTrefoilRoute, makeTrefoilRoute, resolveTrefoilRouteForMeshesInto } from '../utils/trefoilRoute.js';
 import {
   makeTunnelPath,
   buildTunnelPathInto,
+  buildTrefoilTunnelPathInto,
   tunnelPathRibbonInto,
   tunnelPathRibbonTangentInto, tunnelRibbonSampleU, tunnelCorePoseInto,
   tunnelDockForMeshInto,
@@ -278,6 +280,9 @@ function createRibbonGeos(segs, continuous = false) {
  *
  * The actual core sticker is the destination; no floating portal planes cover it.
  */
+/** A trefoil band's narrowest width, as a share of its mouth width. */
+const TREFOIL_BAND_WAIST = 0.7;
+
 const MobiusTunnel = ({
   meshIdx1, meshIdx2, dirKey1, dirKey2, cubieRefs, flips, color1, color2, tunnelId,
   gridId1, gridId2, tunnelBirths, tunnelPulses, raisedPresentation = false, active1 = true, active2 = true,
@@ -297,6 +302,9 @@ const MobiusTunnel = ({
   const gl = useThree(s => s.gl);
   const scene = useThree(s => s.scene);
   const formationAge = useRef(0);
+  const trefoilRouteRef = useRef(null);
+  if (!trefoilRouteRef.current) trefoilRouteRef.current = makeTrefoilRoute();
+  const lastTrefoilRef = useRef(false);
   const pulseT           = useRef(Math.random() * Math.PI * 2);
   const dimRef           = useRef(WORM_IDLE_OPACITY);
   const lastStartRef     = useRef(new THREE.Vector3(Infinity, Infinity, Infinity));
@@ -444,6 +452,14 @@ const MobiusTunnel = ({
     tunnelCorePoseInto(_midB, coreZoom, tunnelState.coreZoomAnchor);
     tunnelCorePoseInto(_coreCenter.set(0, 0, 0), coreZoom, tunnelState.coreZoomAnchor);
 
+    // The player's trefoil route (WORM only): round the core on a branch of the
+    // pierced trefoil, the same route the sim rides (wormLogic), carried by
+    // each cubie's live rotation exactly as the core route's docks are.
+    const trefoil = wormMode && isTrefoilRoute() && gridId1 && gridId2
+      ? resolveTrefoilRouteForMeshesInto(trefoilRouteRef.current, gridId1, meshIdx1, dirKey1, gridId2, meshIdx2, dirKey2, state.size)
+      : null;
+    const onTrefoil = !!trefoil?.valid;
+
     // Unoccupied bands follow the enlarged core. Occupied bands keep their route
     // until the last body segment clears; the one being ridden widens with the
     // opening it dives into, capped to a modest exterior approach width.
@@ -454,12 +470,15 @@ const MobiusTunnel = ({
     // underneath the tail, even though its route and occupancy were retained.
     if (isActive && wormMode) occupiedGaugeRef.current = coreRiddenBandWidth(state.size, tunnelState.coreZoom ?? 1);
     else if (!occupied) occupiedGaugeRef.current = 0;
+    const mouthW = wormMode ? TUNNEL_RIDE_WIDTH : tunnelMouthWidth(state.size);
+    // A trefoil band never plugs into a core tile, so it keeps most of its width.
     const dockW = occupied && wormMode
       ? (occupiedGaugeRef.current || coreRiddenBandWidth(state.size, 1))
-      : tunnelDockWidth(state.size) * coreZoom;
-    const mouthW = wormMode ? TUNNEL_RIDE_WIDTH : tunnelMouthWidth(state.size);
+      : onTrefoil ? mouthW * TREFOIL_BAND_WAIST : tunnelDockWidth(state.size) * coreZoom;
 
-    const moved = tileFlipping ||
+    const routeChanged = onTrefoil !== lastTrefoilRef.current;
+    lastTrefoilRef.current = onTrefoil;
+    const moved = tileFlipping || routeChanged ||
       lastDockARef.current.distanceToSquared(_midA) > 1e-12 ||
       lastDockBRef.current.distanceToSquared(_midB) > 1e-12 ||
       Math.abs(dockW - lastGaugeRef.current) > 1e-4 ||
@@ -476,7 +495,8 @@ const MobiusTunnel = ({
 
       // The route itself — throats along each tile's own world normal, docks on the
       // core tiles beneath them, crossing through the centre. Everything below sweeps this.
-      buildTunnelPathInto(_tunnelPath, _vStart, _faceNorm1, _vEnd, _faceNorm2, _midA, _midB, _coreCenter);
+      if (onTrefoil) buildTrefoilTunnelPathInto(_tunnelPath, _vStart, _faceNorm1, _vEnd, _faceNorm2, trefoil, state.size, mesh1.quaternion, mesh2.quaternion);
+      else buildTunnelPathInto(_tunnelPath, _vStart, _faceNorm1, _vEnd, _faceNorm2, _midA, _midB, _coreCenter);
       uniforms.uPatternRepeats.value = _tunnelPath.total / mouthW;
       energyUniforms.uTunnelLength.value = _tunnelPath.total || 1;
       uniforms.uTileCenterA.value.copy(_wPos1);

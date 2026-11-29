@@ -297,6 +297,10 @@ const ROOM_ZOOM_FULL = 1.6;
 
 function cameraRideHeight(point, arc, tHead, size) {
   const mouthClearance = THREE.MathUtils.smoothstep(Math.min(arc, _camPath.total - arc), 0.1, 0.55);
+  // A trefoil route runs near the shell and round the core without entering
+  // either: its lens is bounded where it actually goes (trefoilLensRoom), not
+  // by where the route point is, which would pin it onto the route.
+  if (_camPath.route === 'trefoil') return cameraUpForHead(tHead) * mouthClearance;
   const insideShell = THREE.MathUtils.smoothstep(size / 2 + .03 - Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)), .1, .6);
   const chase = cameraUpForHead(tHead) * mouthClearance * insideShell;
   // Follow the exact carved centerline through BOTH core holes, easing out of
@@ -426,7 +430,32 @@ function rideLiftInto(dir, point, arc, tHead, size, up, tangent) {
   cameraLiftInto(dir, up, tHead);
   const height = cameraRideHeight(point, arc, tHead, size);
   if (height <= 0) return 0;
+  if (_camPath.route === 'trefoil') return Math.min(height, trefoilLensRoom(dir, point, size));
   return Math.max(0, smin(height, roomLiftInto(dir, point, tangent)));
+}
+
+// How far the lens may rise from `point` along `dir` on a trefoil ride: inside
+// the outer shell by TREFOIL_LENS_SHELL, and no nearer the core than
+// TREFOIL_LENS_CORE.
+const TREFOIL_LENS_SHELL = 0.18;
+const TREFOIL_LENS_CORE = 0.12;
+const _trefoilLens = new THREE.Vector3();
+function trefoilLensRoom(dir, point, size) {
+  const half = size / 2 - TREFOIL_LENS_SHELL;
+  let room = Infinity;
+  for (const axis of ['x', 'y', 'z']) {
+    const d = dir[axis];
+    if (Math.abs(d) > 1e-8) room = Math.min(room, Math.max(0, (half - Math.sign(d) * point[axis]) / Math.abs(d)));
+  }
+  if (!Number.isFinite(room)) room = 0;
+  // Halve it while the raised lens would come too near the core (rare: the
+  // route itself keeps clear, but the band's up can face the centre).
+  for (let i = 0; i < 6 && room > 1e-4; i++) {
+    _trefoilLens.copy(point).addScaledVector(dir, room);
+    if (_coreBounds.distanceToPoint(_trefoilLens) >= TREFOIL_LENS_CORE) break;
+    room *= 0.5;
+  }
+  return room;
 }
 
 // How far apart the two samples used to differentiate the route are, in world
@@ -781,7 +810,8 @@ export function crossingCloseUpInto(out, tunnel, tHead, size, zoom = 1) {
   const dock = _camPath.armALen;
   const headArc = tunnelPathTToArc(_camPath, tHead);
   const camArc = cameraArcForHead(_camPath, tHead, size);
-  out.weight = THREE.MathUtils.smoothstep(headArc - dock, -CLOSE_UP_LEAD, 0)
+  // The close-up frames the core opening a ride dives into; a trefoil ride has none.
+  out.weight = _camPath.route === 'trefoil' ? 0 : THREE.MathUtils.smoothstep(headArc - dock, -CLOSE_UP_LEAD, 0)
     * (1 - THREE.MathUtils.smoothstep(camArc - dock, -CLOSE_UP_RELEASE, 0));
   out.center.copy(_camPath.midA);
   out.radius = coreOpeningRadius(size, zoom);

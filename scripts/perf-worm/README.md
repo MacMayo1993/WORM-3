@@ -36,7 +36,7 @@ quality policy and verification limits are in `docs/glass-view-performance-2026-
 ```bash
 CHROMIUM=/path/to/chrome node scripts/perf-worm/ride-camera.mjs --size=5 [--attrib] [--mobile] [--raw=frames.json] \
   [--shots=dir --shot-list=windout:0.02,windout:0.6 --dpr=0.5] [--tail=30 --crawl=12000] [--scramble=6] \
-  [--profile=4000] [--longtasks]
+  [--profile=4000] [--longtasks] [--route=trefoil]
 ```
 
 Starts a real raised-pad ride once the run is live (so the scramble's own warm-up is not counted) and records every frame
@@ -47,7 +47,8 @@ at each `phase:progress` and films it with real draws (slow: the clock keeps run
 shot of a short phase can land later than its label; `--dpr` sets the shots' pixel ratio); `--tail` grows an immortal worm
 and lets it crawl `--crawl` ms first, so a long body rides through the core; `--scramble` turns N seeded slices before
 the flip, so the route bends or skews through the core instead of running straight down a diameter; `--profile` takes a
-CPU profile of the crawl after the ride.
+CPU profile of the crawl after the ride; `--route=trefoil` rides the player's trefoil route (Settings → Tunnel route)
+instead of the core route.
 
 ### Central anticube chrome material regression
 
