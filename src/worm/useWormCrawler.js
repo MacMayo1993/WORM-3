@@ -3,7 +3,7 @@ import { segmentsToTiles } from './healerWorm/tileUnits.js';
 import { queueOrbCascade } from './healerWorm/orbCascade.js';
 import { STORY_DOUBLE_HEAL_WINDOW } from './healerWorm/healChain.js';
 import { wormExpansion, publishWormExpansion } from './wormExpansion.js';
-import { getStableKey } from './wormLogic.js';
+import { getStableKey, reverseTunnel } from './wormLogic.js';
 import { holdsLevelClock } from './characterAbilities.js';
 import { orbsCarried } from './healerWorm/economy.js';
 import { storyLevel, storyOutcome } from './story/levels.js';
@@ -337,7 +337,7 @@ export function useWormCrawler(size, cubies) {
                 if (!hit) return null;
                 if (hit.reversed) {
                     return {
-                        tunnel: { ...hit.tunnel, entry: hit.tunnel.exit, exit: hit.tunnel.entry },
+                        tunnel: reverseTunnel(hit.tunnel),
                         tunnelKey: hit.tunnelKey,
                     };
                 }

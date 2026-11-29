@@ -177,27 +177,32 @@ export function cubeRotationIndex(solved, live, size) {
 /** Allocate a reusable route record. Fill it with resolveTrefoilRouteInto. */
 export const makeTrefoilRoute = () => ({ valid: false, axis: 0, u: 0, v: 0, forward: true, rotA: 0, rotB: 0, size: 0, meshKey: null });
 
-/** Which grid ID of a tunnel descriptor sits at which mouth. */
+/**
+ * Which grid ID of a tunnel descriptor sits at which mouth: its own
+ * entryGridId/exitGridId, which must swap whenever its mouths do (reverseTunnel
+ * in wormLogic.js). They cannot be checked against the cells: the far sticker is
+ * always carried exactly onto either mouth by some half-turn, so a stale pair
+ * fits as well as the true one and rides the mirror branch. Only a descriptor
+ * without them falls back to its sorted pairId, taking the assignment that fits
+ * the cells (an unscrambled pair always fits its own mouths by the identity).
+ */
 function tunnelGridIds(tunnel, size) {
   if (tunnel.entryGridId && tunnel.exitGridId) return [tunnel.entryGridId, tunnel.exitGridId];
   const ids = typeof tunnel.pairId === 'string' ? tunnel.pairId.split('|') : null;
   if (!ids || ids.length !== 2) return null;
-  // Older descriptors only carry the sorted pair: take the assignment whose
-  // solved stickers some cube rotation carries exactly onto the live ones.
-  const fit = (gridId, live) => {
-    const solved = solvedStickerFromGridId(gridId, size);
-    if (!solved) return Infinity;
-    const m = CUBE_ROTATIONS[cubeRotationIndex(solved, live, size)];
-    const k = (size - 1) / 2;
-    applyRot(m, solved.x - k, solved.y - k, solved.z - k, _rotTmp);
-    const sn = DIR_NORMALS[solved.dirKey], ln = DIR_NORMALS[live.dirKey];
-    const nr = applyRot(m, sn[0], sn[1], sn[2], [0, 0, 0]);
-    if (nr[0] !== ln[0] || nr[1] !== ln[1] || nr[2] !== ln[2]) return Infinity;
-    return (_rotTmp[0] - live.x + k) ** 2 + (_rotTmp[1] - live.y + k) ** 2 + (_rotTmp[2] - live.z + k) ** 2;
-  };
-  const straight = fit(ids[0], tunnel.entry) + fit(ids[1], tunnel.exit);
-  const swapped = fit(ids[1], tunnel.entry) + fit(ids[0], tunnel.exit);
-  return swapped < straight ? [ids[1], ids[0]] : ids;
+  const straight = mouthFit(ids[0], tunnel.entry, size) + mouthFit(ids[1], tunnel.exit, size);
+  const swapped = mouthFit(ids[1], tunnel.entry, size) + mouthFit(ids[0], tunnel.exit, size);
+  return swapped < straight - 1e-9 ? [ids[1], ids[0]] : ids;
+}
+
+/** How far the nearest-to-identity rotation that lands `gridId`'s face on `live`'s misses its cell. */
+function mouthFit(gridId, live, size) {
+  const solved = solvedStickerFromGridId(gridId, size);
+  if (!solved || !live || !DIR_NORMALS[live.dirKey]) return Infinity;
+  const m = CUBE_ROTATIONS[cubeRotationIndex(solved, live, size)];
+  const k = (size - 1) / 2;
+  applyRot(m, solved.x - k, solved.y - k, solved.z - k, _rotTmp);
+  return (_rotTmp[0] - live.x + k) ** 2 + (_rotTmp[1] - live.y + k) ** 2 + (_rotTmp[2] - live.z + k) ** 2;
 }
 
 /**

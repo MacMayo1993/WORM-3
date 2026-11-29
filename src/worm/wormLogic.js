@@ -428,6 +428,17 @@ export const buildTunnelPathForTunnel = (path, tunnel, size, explosionFactor = w
   return buildTunnelPathInto(path, _tunVStart, _tunEntryNormal, _tunVEnd, _tunExitNormal, _tunDockA, _tunDockB);
 };
 
+/**
+ * The same tunnel ridden from its other mouth. Everything that names a mouth
+ * swaps with it, the grid IDs included: the trefoil route reads them, and a
+ * copy that kept them rode the mirror branch beside the band.
+ */
+export const reverseTunnel = tunnel => ({
+  ...tunnel,
+  entry: tunnel.exit, exit: tunnel.entry,
+  entryGridId: tunnel.exitGridId, exitGridId: tunnel.entryGridId,
+});
+
 // Descriptors are immutable (a change makes a new object), so each one's route
 // is resolved once per board size.
 const _trefoilRoutes = new WeakMap();

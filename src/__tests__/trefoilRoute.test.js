@@ -392,7 +392,7 @@ describe('the route setting', () => {
 
 // ── The game's own builders ──────────────────────────────────────────────────
 
-import { buildTunnelLookup, buildTunnelPathForTunnel } from '../worm/wormLogic.js';
+import { buildTunnelLookup, buildTunnelPathForTunnel, reverseTunnel } from '../worm/wormLogic.js';
 import { coreZoomLimit } from '../3d/antipodalCore.js';
 import { tunnelRideTiming, CROSSING_SECONDS_MIN, CROSSING_SECONDS_MAX } from '../worm/healerWorm/tunnelTiming.js';
 import { TUNNEL_ARM_SECONDS, TUNNEL_CROSSING_SECONDS } from '../worm/healerWorm/constants.js';
@@ -529,5 +529,43 @@ describe('the core on a trefoil ride', () => {
     }
     updateCorePassage(passage, tunnel, 5, 0);
     expect(passage.uniforms.uPassageOpen.value).toBe(1);
+  });
+});
+
+describe('a ride from the far mouth', () => {
+  // useWormCrawler.resolveTunnel hands the sim the tunnel reversed. A copy that
+  // swapped the mouths but not the grid IDs had the sim, camera and worm ride
+  // the mirror branch while the band drew the true one: the worm rode beside
+  // no band. reverseTunnel swaps everything that names a mouth.
+  it('rides exactly the route the band draws, in reverse', () => {
+    setTunnelRouteMode('trefoil');
+    try {
+      for (const [size, turns] of [[3, 0], [5, 0], [5, 14], [8, 20], [2, 9]]) {
+        for (const tunnel of allTunnels(size, turns, size + turns)) {
+          const band = makeTunnelPath(), ride = makeTunnelPath();
+          buildTunnelPathForTunnel(band, tunnel, size, 0);
+          buildTunnelPathForTunnel(ride, reverseTunnel(tunnel), size, 0);
+          expect(ride.total).toBeCloseTo(band.total, 6);
+          for (let k = 0; k <= 12; k++) {
+            tunnelPathArcPointInto(_p, band, band.total * k / 12);
+            tunnelPathArcPointInto(_q, ride, ride.total * (1 - k / 12));
+            expect(_p.distanceTo(_q)).toBeLessThan(1e-4);
+          }
+        }
+      }
+    } finally {
+      setTunnelRouteMode('core');
+    }
+  });
+
+  it('swaps every field that names a mouth, and nothing else', () => {
+    const [tunnel] = allTunnels(4, 6, 2);
+    const back = reverseTunnel(tunnel);
+    expect(back.entry).toBe(tunnel.exit);
+    expect(back.exit).toBe(tunnel.entry);
+    expect(back.entryGridId).toBe(tunnel.exitGridId);
+    expect(back.exitGridId).toBe(tunnel.entryGridId);
+    expect(back.pairId).toBe(tunnel.pairId);
+    expect(reverseTunnel(back)).toEqual(tunnel);
   });
 });
