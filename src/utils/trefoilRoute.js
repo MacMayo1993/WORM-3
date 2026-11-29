@@ -382,6 +382,22 @@ function buildGuide(route, vStart, vEnd, halfWidth, qA, qB) {
   }
 }
 
+/**
+ * How much of a fillet a cube of this half-width gets, 0 to 1: none on a 2×2 or
+ * 3×3 (there is no room to round the turn without squeezing the rest of the
+ * route), half on a 4×4, all of it from 5×5 up.
+ */
+const filletShare = halfWidth => smoothstep01(Math.min(1, Math.max(0, halfWidth - 1.5)));
+
+/**
+ * How far below its throat's end the guide is lowered beside each mouth, so the
+ * turn from the straight throat into the trefoil's sweep has room to round. The
+ * band is TUNNEL_RIDE_WIDTH (0.36) across, so a turn much under twice its half
+ * width pinches the inner edge: a radius of 0.16 folded the band through itself
+ * on a 5×5, and 0.27 still pinched it into a visible V.
+ */
+export const trefoilFilletRadius = halfWidth => Math.min(1.0, 0.3 * halfWidth * filletShare(halfWidth));
+
 /** How deep a trefoil mouth's straight throat runs on a cube of this half-width. */
 export const trefoilThroatDepth = halfWidth => Math.min(THROAT_MAX, THROAT_SHARE * halfWidth);
 
@@ -434,14 +450,20 @@ const setPoint = (pts, o, base, dir, along) => {
   pts[o] = base.x + dir.x * along; pts[o + 1] = base.y + dir.y * along; pts[o + 2] = base.z + dir.z * along;
 };
 
-function constrain(pts, o, halfWidth) {
+function constrain(pts, o, halfWidth, i) {
   inflate(_inflate.set(pts[o], pts[o + 1], pts[o + 2]));
   pts[o] = _inflate.x; pts[o + 1] = _inflate.y; pts[o + 2] = _inflate.z;
+  // Fade the shell clamp in from the throats, as the guide's is: a throat runs
+  // through the face by design, and on a 2×2 its end lies past the clamp, which
+  // yanked the next points inward into an S-kink beside it.
+  const x = pts[o], y = pts[o + 1], z = pts[o + 2];
   keepInside(pts, o, halfWidth - CURVE_WALL_CLEAR, Math.min(0.3, Math.max(0.05, (halfWidth - CURVE_WALL_CLEAR - CORE_CLEAR_RADIUS) * 0.4)));
+  const edge = smoothstep01(Math.min(1, Math.min(i, K - i) / (K * 0.2)));
+  pts[o] = x + (pts[o] - x) * edge; pts[o + 1] = y + (pts[o + 1] - y) * edge; pts[o + 2] = z + (pts[o + 2] - z) * edge;
 }
 
 // The smoothing spline: the points 2 … K − 2 that minimise
-//   Σ |P_i − G_i|² + (ℓ / h)⁴ Σ |P_{j−1} − 2 P_j + P_{j+1}|²
+//   Σ w_i |P_i − G_i|² + (ℓ / h)⁴ Σ |P_{j−1} − 2 P_j + P_{j+1}|²
 // for target G (the constrained guide), points 0, 1, K − 1, K held on the
 // throats, spacing h and smoothing length ℓ. The system is symmetric positive
 // definite (banded), solved by Cholesky into preallocated storage; it is the
@@ -452,15 +474,28 @@ const _rhs = new Float64Array(F * 3);
 const _target = new Float64Array((K + 1) * 3);
 const _coef = [1, -2, 1];
 
+// How closely the spline holds the guide (w_i above): loosely near each throat,
+// fully over the trefoil's body. The throat runs straight down while the
+// trefoil leaves along the face, so a curve that held the guide there met its
+// throat in a near-square corner (radius 0.16 on a 5×5, a visible fold in the
+// band); held loosely, the bending term rounds that corner into a fillet.
+const FIT_END = 0.002;
+const FIT_RELAX = 0.22;
+function fitWeight(i) {
+  const share = Math.min(i, K - i) / K;
+  return FIT_END + (1 - FIT_END) * smoothstep01(Math.min(1, share / FIT_RELAX));
+}
+
 function smoothingSpline(c, h, length) {
   const pts = c.pts;
   for (let i = 0; i <= K; i++) { const o = P(c, i), q = i * 3; _target[q] = pts[o]; _target[q + 1] = pts[o + 1]; _target[q + 2] = pts[o + 2]; }
   const beta = Math.pow(length / Math.max(1e-6, h), 4);
   _M.fill(0);
   for (let a = 0; a < F; a++) {
-    _M[a * F + a] = 1;
+    const w = fitWeight(a + 2);
+    _M[a * F + a] = w;
     const q = (a + 2) * 3;
-    _rhs[a * 3] = _target[q]; _rhs[a * 3 + 1] = _target[q + 1]; _rhs[a * 3 + 2] = _target[q + 2];
+    _rhs[a * 3] = w * _target[q]; _rhs[a * 3 + 1] = w * _target[q + 1]; _rhs[a * 3 + 2] = w * _target[q + 2];
   }
   for (let j = 1; j <= K - 1; j++) {
     for (let u = 0; u < 3; u++) {
@@ -556,12 +591,16 @@ export function writeTrefoilControlPoints(path, route, vStart, n1, vEnd, n2, siz
   // dives; the throat goes straight down. Lower the guide near each mouth to at
   // least the throat's depth, fading out along the ride, so the route leaves the
   // throat and sweeps on under the face instead of climbing back up to it.
-  const ramp = DEPTH_RAMP * gTotal, floor = depth + step;
+  const ramp = DEPTH_RAMP * gTotal, floor = depth + Math.max(step, trefoilFilletRadius(halfWidth));
+  const from = skip * filletShare(halfWidth);
   for (let i = 1; i < N_S; i++) {
     const a = _guideArc[i], b = gTotal - a;
     if (a < skip || b < skip) continue;
     let x = _guide[i * 3], y = _guide[i * 3 + 1], z = _guide[i * 3 + 2];
-    const wA = 1 - smoothstep01(Math.min(1, a / ramp)), wB = 1 - smoothstep01(Math.min(1, b / ramp));
+    // Full depth where the throat ends, fading out from there (from the mouth,
+    // it was half gone by the time the guide cleared the throat); 2×2 and 3×3,
+    // with no fillet, keep fading from the mouth.
+    const wA = 1 - smoothstep01(Math.min(1, (a - from) / ramp)), wB = 1 - smoothstep01(Math.min(1, (b - from) / ramp));
     const dA = (vStart.x - x) * path.nStart.x + (vStart.y - y) * path.nStart.y + (vStart.z - z) * path.nStart.z;
     if (wA > 0 && dA < floor * wA) { const by = floor * wA - dA; x -= path.nStart.x * by; y -= path.nStart.y * by; z -= path.nStart.z * by; }
     const dB = (vEnd.x - x) * path.nEnd.x + (vEnd.y - y) * path.nEnd.y + (vEnd.z - z) * path.nEnd.z;
@@ -591,7 +630,7 @@ export function writeTrefoilControlPoints(path, route, vStart, n1, vEnd, n2, siz
     const span = _rawArc[j + 1] - _rawArc[j], f = span > 0 ? (a - _rawArc[j]) / span : 0;
     const o = P(c, i), r = j * 3;
     for (let k = 0; k < 3; k++) pts[o + k] = _raw[r + k] + (_raw[r + 3 + k] - _raw[r + k]) * f;
-    constrain(pts, o, halfWidth);
+    constrain(pts, o, halfWidth, i);
   }
 
   // Smooth at SMOOTH_LENGTH, keep the clearances, and again: a short route (two
@@ -599,7 +638,7 @@ export function writeTrefoilControlPoints(path, route, vStart, n1, vEnd, n2, siz
   for (let round = 0; round < SMOOTH_ROUNDS; round++) {
     const spacing = respace(c);
     smoothingSpline(c, spacing, Math.max(SMOOTH_LENGTH, 2 * spacing));
-    for (let i = 2; i <= K - 2; i++) constrain(pts, P(c, i), halfWidth);
+    for (let i = 2; i <= K - 2; i++) constrain(pts, P(c, i), halfWidth, i);
   }
 
   // Phantoms on each throat's axis, then centripetal knot values.

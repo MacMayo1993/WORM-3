@@ -70,6 +70,11 @@ const CORE_GAP = 0.3;
 // 2×2–4×4, where the trefoil is about the cube's own size, and is far gentler
 // from 5×5 up.
 const MIN_BEND = 0.075;
+// From 5×5 up every bend stays above the ridden band's half-width (0.18), so
+// its inner edge never pinches into a V where a throat meets the sweep.
+const MIN_FILLET = 0.2;
+// The band's edges keep at least this share of the centreline's progress.
+const BAND_FOLD_FLOOR = 0.1;
 const minBendScrambled = size => (size >= 5 ? 0.08 : 0.028);
 
 describe('trefoil reference curve', () => {
@@ -175,6 +180,23 @@ describe('solved trefoil routes, every pair at every size', () => {
           expect(s.minRadius).toBeGreaterThan(MIN_BEND);
         }
       }
+    }
+  });
+
+  it('round the turn from each straight throat into the sweep (no fold in the band)', () => {
+    // The throat runs straight down while the trefoil leaves along the face; they
+    // used to meet in a near-square corner (radius 0.16 on a 5×5), a visible fold.
+    for (const size of [5, 6, 8, 10, 15]) {
+      const path = makeTunnelPath();
+      let tightest = Infinity;
+      for (const face of [1, 2, 3]) {
+        for (const [i, idA] of pad(size, face).entries()) {
+          const idB = gridId(ANTIPODAL_COLOR[face], i + 1);
+          buildFor(path, idA, solvedStickerFromGridId(idA, size), idB, solvedStickerFromGridId(idB, size), size);
+          tightest = Math.min(tightest, survey(path, size, 320).minRadius);
+        }
+      }
+      expect(tightest, `${size}×${size}`).toBeGreaterThan(MIN_FILLET);
     }
   });
 
@@ -397,7 +419,7 @@ import { coreZoomLimit } from '../3d/antipodalCore.js';
 import { tunnelRideTiming, CROSSING_SECONDS_MIN, CROSSING_SECONDS_MAX } from '../worm/healerWorm/tunnelTiming.js';
 import { TUNNEL_ARM_SECONDS, TUNNEL_CROSSING_SECONDS } from '../worm/healerWorm/constants.js';
 import { DEFAULT_SETTINGS } from '../utils/colorSchemes.js';
-import { tunnelRideTwistAt, tunnelRideWidthAt, TUNNEL_RIDE_WIDTH } from '../utils/tunnelRide.js';
+import { tunnelRideTwistAt, tunnelRideWidthAt, TUNNEL_RIDE_WIDTH, makeTunnelRideFrame, tunnelRideFrameInto, tunnelRideBandHalfWidthAt } from '../utils/tunnelRide.js';
 import { resolveTrefoilRouteForMeshesInto } from '../utils/trefoilRoute.js';
 
 /** Flip every sticker so every pair is a tunnel, after a scramble. */
@@ -567,5 +589,46 @@ describe('a ride from the far mouth', () => {
     expect(back.exitGridId).toBe(tunnel.entryGridId);
     expect(back.pairId).toBe(tunnel.pairId);
     expect(reverseTunnel(back)).toEqual(tunnel);
+  });
+});
+
+describe('the ridden band', () => {
+  // How far each band edge moves along the route for a step of the centreline,
+  // at the worst sample: ≤ 0 means an edge runs backwards there, a fold. A band
+  // 0.36 across that turns sideways tighter than its half-width folds; the
+  // throat corners did on every 2×2 pair, and a 5×5 ride showed it as a V.
+  function bandFold(path) {
+    const f = makeTunnelRideFrame(), N = 480;
+    const c = [], l = [], r = [];
+    for (let i = 0; i <= N; i++) {
+      const arc = path.total * i / N, half = tunnelRideBandHalfWidthAt(path, arc, TUNNEL_RIDE_WIDTH);
+      tunnelRideFrameInto(f, path, arc);
+      c.push(f.center.clone());
+      l.push(f.floor.clone().addScaledVector(f.right, half));
+      r.push(f.floor.clone().addScaledVector(f.right, -half));
+    }
+    let worst = Infinity;
+    for (let i = 1; i <= N; i++) {
+      const step = c[i].clone().sub(c[i - 1]), len2 = step.lengthSq();
+      for (const edge of [l, r]) worst = Math.min(worst, edge[i].clone().sub(edge[i - 1]).dot(step) / len2);
+    }
+    return worst;
+  }
+
+  it('never folds, solved or scrambled, 2×2 to 8×8', () => {
+    setTunnelRouteMode('trefoil');
+    try {
+      for (const [size, turns] of [[2, 0], [3, 0], [4, 0], [5, 0], [8, 0], [2, 9], [3, 14], [4, 16], [5, 18], [8, 20]]) {
+        let worst = Infinity;
+        for (const tunnel of allTunnels(size, turns, size * 7 + turns)) {
+          const path = makeTunnelPath();
+          buildTunnelPathForTunnel(path, { ...tunnel, padHeight: 0.3 }, size, 0);
+          worst = Math.min(worst, bandFold(path));
+        }
+        expect(worst, `${size}×${size} after ${turns} turns`).toBeGreaterThan(BAND_FOLD_FLOOR);
+      }
+    } finally {
+      setTunnelRouteMode('core');
+    }
   });
 });
