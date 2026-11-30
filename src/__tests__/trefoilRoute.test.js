@@ -632,3 +632,111 @@ describe('the ridden band', () => {
     }
   });
 });
+
+import { coreZoomBoundsInto } from '../3d/antipodalCore.js';
+import { makeTunnelCamPose, tunnelCamPoseInto, holdTrefoilLens, TREFOIL_LENS_CORE } from '../worm/tunnelCameraRails.js';
+
+describe('the ride lens on a trefoil ride', () => {
+  // A trefoil ride opens no passage in the core, so a lens inside it is inside
+  // solid geometry. The lens keeps this far from the core's box.
+  const LENS_CORE_GAP = TREFOIL_LENS_CORE;
+  const lensGap = (tunnel, size, steps = 200) => {
+    const box = coreZoomBoundsInto(new THREE.Box3(), new THREE.Vector3(), size), pose = makeTunnelCamPose();
+    let gap = Infinity;
+    for (let i = 0; i <= steps; i++) {
+      tunnelCamPoseInto(pose, tunnel, i / steps, size);
+      gap = Math.min(gap, box.containsPoint(pose.cam) ? -1 : box.distanceToPoint(pose.cam));
+    }
+    return gap;
+  };
+
+  it('holds the finished lens off the core, continuously', () => {
+    const size = 3, h = 0.2131, core = new THREE.Box3(new THREE.Vector3(-h, -h, -h), new THREE.Vector3(h, h, h));
+    const base = new THREE.Vector3(0, 0.7, 0);
+    // A lift of 0.62 toward the centre from 0.7 out would stop inside the core.
+    const cam = holdTrefoilLens(new THREE.Vector3(0, 0.08, 0), base, size, core);
+    expect(core.distanceToPoint(cam)).toBeGreaterThanOrEqual(TREFOIL_LENS_CORE - 1e-9);
+    // Far from the core it is untouched.
+    expect(holdTrefoilLens(new THREE.Vector3(0.9, 0.9, 0), base, size, core).toArray()).toEqual([0.9, 0.9, 0]);
+    // Continuous: a lens moved a hair moves a hair, everywhere near the core,
+    // including round its corners (a cap at the ray's first hit jumped there).
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    let worst = 0;
+    for (let i = 0; i < 400; i++) {
+      const u = i / 400 * Math.PI * 2, r = 0.05 + 0.6 * ((i * 37) % 400) / 400;
+      a.set(Math.cos(u) * r, Math.sin(u) * r, 0.3 * Math.sin(3 * u));
+      b.copy(a).addScalar(1e-4);
+      holdTrefoilLens(a, base, size, core);
+      holdTrefoilLens(b, base, size, core);
+      worst = Math.max(worst, a.distanceTo(b));
+    }
+    expect(worst).toBeLessThan(5e-3);
+    // The shell: no further out than 0.18 inside the faces, or than the route point already is.
+    expect(holdTrefoilLens(new THREE.Vector3(1.6, 0.9, 0), base, size, core).x).toBeCloseTo(1.5 - 0.18, 9);
+    expect(holdTrefoilLens(new THREE.Vector3(1.6, 0.9, 0), new THREE.Vector3(1.45, 0.9, 0), size, core).x).toBeCloseTo(1.45, 9);
+  });
+
+  it('never jumps between frames where the route itself is smooth', () => {
+    // The lens's own bounds once made it jump: a lift cut to nothing for a frame
+    // when it gained a sliver of a component toward a face it was near (0.68 in
+    // one frame on a scrambled 2×2), and a cap at the core's first hit (0.26).
+    setTunnelRouteMode('trefoil');
+    try {
+      for (const [size, turns] of [[2, 0], [3, 0], [4, 0], [5, 0], [2, 9], [3, 14]]) {
+        const pose = makeTunnelCamPose(), prev = new THREE.Vector3();
+        let worst = 0;
+        for (const tunnel of allTunnels(size, turns, size * 31 + turns)) {
+          for (const ride of [tunnel, reverseTunnel(tunnel)]) {
+            const t = { ...ride, padHeight: 0.3, padExpansion: 0.355 };
+            // 600 steps of a ride: about a frame each at 60 Hz.
+            for (let i = 0; i <= 600; i++) {
+              tunnelCamPoseInto(pose, t, i / 600, size);
+              if (i) worst = Math.max(worst, pose.cam.distanceTo(prev));
+              prev.copy(pose.cam);
+            }
+          }
+        }
+        expect(worst, `${size}×${size} after ${turns} turns`).toBeLessThan(0.08);
+      }
+    } finally {
+      setTunnelRouteMode('core');
+    }
+  });
+
+  it('keeps clear of the core on the solved 3×3 M1-004 ↔ M4-004 ride with raised pads', () => {
+    setTunnelRouteMode('trefoil');
+    try {
+      const size = 3, cubies = makeCubies(size);
+      cubies[0][1][2].stickers.PZ.curr = 4;
+      cubies[2][1][0].stickers.NZ.curr = 1;
+      const hit = buildTunnelLookup(cubies, size, buildManifoldGridMap(cubies, size)).get('0,1,2,PZ');
+      expect([hit.tunnel.entryGridId, hit.tunnel.exitGridId]).toEqual(['M1-004', 'M4-004']);
+      for (const tunnel of [hit.tunnel, reverseTunnel(hit.tunnel)]) {
+        for (const padExpansion of [0, 0.355, 1]) {
+          expect(lensGap({ ...tunnel, padHeight: 0.3, padExpansion }, size, 400)).toBeGreaterThanOrEqual(LENS_CORE_GAP - 1e-6);
+        }
+      }
+    } finally {
+      setTunnelRouteMode('core');
+    }
+  });
+
+  it('keeps clear of the core on every ride, either way, solved and scrambled, 2×2–5×5', () => {
+    // The whole offset counts: a same-face return's side step, not only the
+    // lift, used to carry the lens into the core on scrambled boards.
+    setTunnelRouteMode('trefoil');
+    try {
+      for (const [size, turns] of [[2, 0], [3, 0], [4, 0], [5, 0], [2, 9], [3, 14], [4, 16], [5, 18]]) {
+        let gap = Infinity;
+        for (const tunnel of allTunnels(size, turns, size * 31 + turns)) {
+          for (const ride of [tunnel, reverseTunnel(tunnel)]) {
+            gap = Math.min(gap, lensGap({ ...ride, padHeight: 0.3, padExpansion: 0.355 }, size, 120));
+          }
+        }
+        expect(gap, `${size}×${size} after ${turns} turns`).toBeGreaterThanOrEqual(LENS_CORE_GAP - 1e-6);
+      }
+    } finally {
+      setTunnelRouteMode('core');
+    }
+  });
+});
