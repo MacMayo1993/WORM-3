@@ -486,6 +486,69 @@ function fitWeight(i) {
   return FIT_END + (1 - FIT_END) * smoothstep01(Math.min(1, share / FIT_RELAX));
 }
 
+// Where the guide doubles back on itself (a scrambled same-face return can
+// sweep out and back under one face, and a 2×2's loop round the core is wider
+// than its cube), smoothing eats only part of the loop: its points bunch up
+// and the curve reverses on the spot, a cusp. Such a stretch is cut: its
+// points are laid on the chord across it, widening each round it still bends
+// too tightly, and the next round of smoothing rounds the cut's ends.
+const _cut = new Uint8Array(K + 1);
+const _best = new Float64Array((K + 3) * 3);
+/** A point whose turn is tighter than this radius (from its shorter step) marks a fold. */
+const FOLD_RADIUS = 0.1;
+const FOLD_ROUNDS = 12;
+/** The bend radius at point i, from its turn and its shorter step (small where points bunch). */
+function pointRadius(pts, o) {
+  const ax = pts[o] - pts[o - 3], ay = pts[o + 1] - pts[o - 2], az = pts[o + 2] - pts[o - 1];
+  const bx = pts[o + 3] - pts[o], by = pts[o + 4] - pts[o + 1], bz = pts[o + 5] - pts[o + 2];
+  const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz);
+  const turn = Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by + az * bz) / Math.max(1e-12, la * lb))));
+  return turn > 1e-9 ? Math.min(la, lb) / turn : Infinity;
+}
+/** The tightest bend over the free points. */
+function tightestBend(c) {
+  let r = Infinity;
+  for (let i = 2; i <= K - 2; i++) r = Math.min(r, pointRadius(c.pts, P(c, i)));
+  return r;
+}
+/**
+ * Mark the stretch round every point that bends tighter than FOLD_RADIUS (a
+ * point already cut widens its whole cut stretch), then lay each marked
+ * stretch on its chord. Points are tested before any is marked, so the route
+ * and its reverse cut alike. False when nothing bends that tightly.
+ */
+const _fold = new Uint8Array(K + 1);
+function cutFolds(c) {
+  const pts = c.pts;
+  let found = false;
+  for (let i = 2; i <= K - 2; i++) {
+    _fold[i] = pointRadius(pts, P(c, i)) < FOLD_RADIUS ? 1 : 0;
+    if (_fold[i]) found = true;
+  }
+  if (!found) return false;
+  for (let i = 2; i <= K - 2; i++) {
+    if (!_fold[i]) continue;
+    let lo = i, hi = i;
+    while (lo > 2 && _cut[lo - 1] === 1) lo--;
+    while (hi < K - 2 && _cut[hi + 1] === 1) hi++;
+    const grow = _cut[i] === 1 ? 2 : 1;
+    for (let j = Math.max(2, lo - grow); j <= Math.min(K - 2, hi + grow); j++) _cut[j] = 2;
+  }
+  for (let lo = 2; lo <= K - 2; lo++) {
+    if (_cut[lo] !== 2) continue;
+    let hi = lo;
+    while (hi < K - 2 && _cut[hi + 1] === 2) hi++;
+    const a = P(c, lo - 1), b = P(c, hi + 1), span = hi - lo + 2;
+    for (let j = lo; j <= hi; j++) {
+      const f = (j - lo + 1) / span, o = P(c, j);
+      for (let k = 0; k < 3; k++) pts[o + k] = pts[a + k] + (pts[b + k] - pts[a + k]) * f;
+      _cut[j] = 1;
+    }
+    lo = hi;
+  }
+  return true;
+}
+
 function smoothingSpline(c, h, length) {
   const pts = c.pts;
   for (let i = 0; i <= K; i++) { const o = P(c, i), q = i * 3; _target[q] = pts[o]; _target[q + 1] = pts[o + 1]; _target[q + 2] = pts[o + 2]; }
@@ -635,11 +698,27 @@ export function writeTrefoilControlPoints(path, route, vStart, n1, vEnd, n2, siz
 
   // Smooth at SMOOTH_LENGTH, keep the clearances, and again: a short route (two
   // mouths a step apart) gets a rounded U-turn, a big cube's trefoil stays put.
-  for (let round = 0; round < SMOOTH_ROUNDS; round++) {
+  _cut.fill(0);
+  let best = -1;
+  for (let round = 0; round < SMOOTH_ROUNDS + FOLD_ROUNDS; round++) {
+    if (round >= SMOOTH_ROUNDS) {
+      // Keep the smoothest round: a cut that runs outside the shell is flattened
+      // by the clamp, and later rounds can end a little tighter than an earlier one.
+      const bend = tightestBend(c);
+      if (bend > best) { best = bend; _best.set(pts); }
+      if (!cutFolds(c)) break;
+      // The cut shortened the route: step down each throat by the new spacing,
+      // or the spline leaves it faster than it can travel and doubles back.
+      let len = 0;
+      for (let i = 1; i <= K; i++) { const o = P(c, i); len += Math.hypot(pts[o] - pts[o - 3], pts[o + 1] - pts[o - 2], pts[o + 2] - pts[o - 1]); }
+      setPoint(pts, P(c, 1), path.throatA, path.nStart, -len / K);
+      setPoint(pts, P(c, K - 1), path.throatB, path.nEnd, -len / K);
+    }
     const spacing = respace(c);
     smoothingSpline(c, spacing, Math.max(SMOOTH_LENGTH, 2 * spacing));
     for (let i = 2; i <= K - 2; i++) constrain(pts, P(c, i), halfWidth, i);
   }
+  if (best > tightestBend(c)) pts.set(_best);
 
   // Phantoms on each throat's axis, then centripetal knot values.
   const h0 = Math.hypot(pts[P(c, 1)] - pts[P(c, 0)], pts[P(c, 1) + 1] - pts[P(c, 0) + 1], pts[P(c, 1) + 2] - pts[P(c, 0) + 2]);
