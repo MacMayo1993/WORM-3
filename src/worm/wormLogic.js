@@ -16,11 +16,13 @@ import { TUNNEL_ANCHOR_OFFSET, SURFACE_OFFSET } from '../utils/constants.js';
 import {
   makeTunnelPath,
   buildTunnelPathInto,
+  buildTrefoilTunnelPathInto,
   tunnelDockForCellInto,
   tunnelPathPointInto,
   tunnelPathTToArc,
   tunnelPathArcPointInto
 } from '../utils/tunnelPath.js';
+import { isTrefoilRoute, makeTrefoilRoute, resolveTrefoilRouteForTunnelInto } from '../utils/trefoilRoute.js';
 import * as THREE from 'three';
 
 // ============================================================================
@@ -228,6 +230,8 @@ export const getActiveTunnels = (cubies, size, cachedManifoldMap = null) => {
           tunnels.push({
             id,
             pairId,
+            entryGridId,
+            exitGridId,
             entry: { x, y, z, dirKey },
             exit: { x: antipodal.x, y: antipodal.y, z: antipodal.z, dirKey: antipodal.dirKey },
             flips: Math.max(1, flips),
@@ -284,6 +288,9 @@ function _tunnelEntriesForSticker(x, y, z, dirKey, sticker, manifoldMap, size) {
     entryColor: entrySticker.curr,
     exitColor: exitSticker?.curr || entrySticker.curr,
     pairId,
+    // Which sticker is at which mouth: the trefoil route reads them (trefoilRoute.js).
+    entryGridId,
+    exitGridId,
   };
   return { tunnel, tunnelKey, entryKey, exitKey };
 }
@@ -410,10 +417,40 @@ export const buildTunnelPathForTunnel = (path, tunnel, size, explosionFactor = w
   // Dock on the antipodal core's tiles beneath each mouth — the same docks the
   // ribbon uses, and unmoved by the explosion (the core does not explode).
   const { entry, exit } = tunnel;
+  // The player's choice (Pause → Settings → Tunnel route): round the core on a
+  // branch of the pierced trefoil instead of through it.
+  if (isTrefoilRoute()) {
+    const route = trefoilRouteForTunnel(tunnel, size);
+    if (route.valid) return buildTrefoilTunnelPathInto(path, _tunVStart, _tunEntryNormal, _tunVEnd, _tunExitNormal, route, size);
+  }
   tunnelDockForCellInto(_tunDockA, entry.x, entry.y, entry.z, entry.dirKey, size);
   tunnelDockForCellInto(_tunDockB, exit.x, exit.y, exit.z, exit.dirKey, size);
   return buildTunnelPathInto(path, _tunVStart, _tunEntryNormal, _tunVEnd, _tunExitNormal, _tunDockA, _tunDockB);
 };
+
+/**
+ * The same tunnel ridden from its other mouth. Everything that names a mouth
+ * swaps with it, the grid IDs included: the trefoil route reads them, and a
+ * copy that kept them rode the mirror branch beside the band.
+ */
+export const reverseTunnel = tunnel => ({
+  ...tunnel,
+  entry: tunnel.exit, exit: tunnel.entry,
+  entryGridId: tunnel.exitGridId, exitGridId: tunnel.entryGridId,
+});
+
+// Descriptors are immutable (a change makes a new object), so each one's route
+// is resolved once per board size.
+const _trefoilRoutes = new WeakMap();
+function trefoilRouteForTunnel(tunnel, size) {
+  let route = _trefoilRoutes.get(tunnel);
+  if (!route || route.size !== size) {
+    route = resolveTrefoilRouteForTunnelInto(route ?? makeTrefoilRoute(), tunnel, size);
+    route.size = size;
+    _trefoilRoutes.set(tunnel, route);
+  }
+  return route;
+}
 
 // ── Arc-length-aware tunnel sampling ──────────────────────────────────────────
 // The centerline above is piecewise-linear with THREE legs of UNEQUAL world

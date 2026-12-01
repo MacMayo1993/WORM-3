@@ -101,6 +101,7 @@ const ModeCarousel = React.lazy(() =>
 );
 import { useTeachMode } from './teach/useTeachMode.js';
 import { isMobile, setReducedMotionSetting, prefersReducedMotion as motionReduced } from './utils/device.js';
+import { setTunnelRouteMode } from './utils/trefoilRoute.js';
 import { preloadAppAssets, preloadMobiPortrait } from './utils/preloadAssets.js';
 // Lazy-loaded: not needed on initial render, deferred to reduce parse time
 const HollowVoidCube = React.lazy(() => import('./3d/HollowVoidCube.jsx'));
@@ -499,6 +500,8 @@ export default function WORM3() {
     wormPhase: s.wormPhase,
     wormRideCamera: usesWormRideCamera(s.settings),
   })));
+  // Settings → Tunnel route reaches every WORM path builder; other modes keep the core route.
+  useEffect(() => { setTunnelRouteMode(wormHealerMode ? settings?.wormTunnelRoute : 'core'); }, [wormHealerMode, settings?.wormTunnelRoute]);
 
   const wormholePhaseActive = wormHealerMode && wormRideCamera && (
     wormPhase === 'entering' || wormPhase === 'tunnel' || wormPhase === 'exiting'

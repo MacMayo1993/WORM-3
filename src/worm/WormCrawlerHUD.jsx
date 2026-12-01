@@ -66,6 +66,7 @@ import {
 } from './wormOverlayUI.jsx';
 import ModeArtwork from '../components/ui/ModeArtwork.jsx';
 import { arcadeModeVars } from '../utils/arcadeTheme.js';
+import { normalizeTunnelRoute } from '../utils/trefoilRoute.js';
 import { useDialogBehavior } from '../components/ui/Panel.jsx';
 import { UI_FONT, DISPLAY_FONT, HEADING_FONT, UI_MOSS_LIGHT, UI_GOLD, NIGHT_SHEET, NIGHT_TEXT_MUTED, GAME_HUD, GAME_HUD_VARS, Z,
     ARCADE_INK, ARCADE_INK_STRONG, ARCADE_MUTED, ARCADE_LINE_SOFT } from '../utils/uiTheme.js';
@@ -1159,6 +1160,12 @@ const GUIDE_BEAM_OPTIONS = [
     { value: 'auto', label: 'Big boards' },
     { value: 'always', label: 'Always' },
 ];
+// Settings → Tunnel route (trefoilRoute.js): through the antipodal core, or
+// round it on a branch of the pierced trefoil.
+const TUNNEL_ROUTE_OPTIONS = [
+    { value: 'core', label: 'Core' },
+    { value: 'trefoil', label: 'Trefoil' },
+];
 const STORY_GUIDE_OPTIONS = [
     { value: 'off', label: 'Off' },
     { value: 'auto', label: 'On' },
@@ -1207,6 +1214,7 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
     const hapticsOn = useGameStore(s => s.settings?.haptics ?? true);
     const setSettings = useGameStore(s => s.setSettings);
     const guideBeams = useGameStore(s => guideMode(s.settings));
+    const tunnelRoute = useGameStore(s => normalizeTunnelRoute(s.settings?.wormTunnelRoute));
     // Read from the wormClock bridge (not the store) on purpose: the countdown changes
     // every frame while crawling but the crawler tick is frozen while paused, so a
     // mount-time snapshot is exact for as long as this menu is visible. Keeping it out
@@ -1319,6 +1327,22 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
                                     </button>
                                 );
                             })}
+                        </div>
+                    </div>
+
+                    {/* Which way a tunnel goes (trefoilRoute.js): straight through the
+                        antipodal core, or round it on a branch of the pierced trefoil.
+                        Held during a ride so the route never changes under the worm. */}
+                    <div style={SETTING_ROW_STYLE}>
+                        <span style={SETTING_LABEL_STYLE}>Tunnel route</span>
+                        <div style={{ display: 'flex', gap: 5, flex: 1 }} role="group" aria-label="Tunnel route">
+                            {TUNNEL_ROUTE_OPTIONS.map(option => (
+                                <button key={option.value} type="button" aria-pressed={tunnelRoute === option.value} disabled={inTunnel}
+                                    onClick={() => setSettings?.(s => ({ ...s, wormTunnelRoute: option.value }))}
+                                    style={segmentStyle(tunnelRoute === option.value, blue, !inTunnel)}>
+                                    {option.label}
+                                </button>
+                            ))}
                         </div>
                     </div>
 

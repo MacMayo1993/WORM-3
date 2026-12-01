@@ -359,6 +359,9 @@ export const DEFAULT_SETTINGS = {
   reduceFlashing: false,
   reducedMotion: false,
   wormCameraMode: 'follow',
+  // WORM tunnels: 'core' docks on the antipodal core and crosses its centre;
+  // 'trefoil' rides a branch of the pierced trefoil round it (trefoilRoute.js).
+  wormTunnelRoute: 'core',
   colorScheme: 'standard',
   customColors: null,
   backgroundTheme: 'blackhole',

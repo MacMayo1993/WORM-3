@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildTunnelPathForTunnel } from '../worm/wormLogic.js';
 import { makeTunnelPath, TUNNEL_MINI_FACE_R, tunnelDockWidth, tunnelRiderDockWidth } from '../utils/tunnelPath.js';
 import { CORE_ZOOM_MAX } from './antipodalCore.js';
+import { isTrefoilRoute } from '../utils/trefoilRoute.js';
 
 // Retain both docks and the centre even when the arms are very unequal.
 // Extra shoulder samples keep the opening on the actual curved ride at 1–6x zoom.
@@ -67,10 +68,16 @@ export function updateCorePassage(passage, tunnel, size, expansion) {
   passage.uniforms.uPassageRadius.value = coreOpeningRadius(size);
   if (!tunnel) return;
   const { entry: a, exit: b } = tunnel;
-  const signature = `${size}:${a.x},${a.y},${a.z},${a.dirKey}:${b.x},${b.y},${b.z},${b.dirKey}:${tunnel.padExpansion ?? expansion}:${tunnel.padHeight ?? 0}`;
-  if (signature === passage.signature) return;
+  const signature = `${isTrefoilRoute() ? 'trefoil' : 'core'}:${size}:${a.x},${a.y},${a.z},${a.dirKey}:${b.x},${b.y},${b.z},${b.dirKey}:${tunnel.padExpansion ?? expansion}:${tunnel.padHeight ?? 0}`;
+  if (signature === passage.signature) {
+    if (passage.path.route === 'trefoil') passage.uniforms.uPassageOpen.value = 0;
+    return;
+  }
   passage.signature = signature;
   const path = buildTunnelPathForTunnel(passage.path, tunnel, size, expansion);
+  // A trefoil ride goes round the core: no opening, no mirror room. (Its legs
+  // are not the cubics sampled below, either.)
+  if (path.route === 'trefoil') { passage.uniforms.uPassageOpen.value = 0; return; }
   const points = passage.uniforms.uPassagePoints.value;
   const start = shoulderLimit(path, 1), end = shoulderLimit(path, 4);
   cubicInto(points[0], path, 1, start);

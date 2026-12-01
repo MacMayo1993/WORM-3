@@ -8,7 +8,8 @@ import { useGameStore, selectEffectiveFlipCap } from '../hooks/useGameStore.js';
 import { makeTileGuard, setTileGuard, tileRoom } from './tunnelTileGuard.js';
 import { tunnelState } from '../worm/tunnelProgressBridge.js';
 import { applyTileFlipMotion, flipWidthPulse } from './tunnelAnchorMotion.js';
-import { tunnelDockForMeshInto, tunnelDockWidth, tunnelGaugeAt, makeTunnelPath, buildTunnelPathInto, tunnelPathRibbonInto, tunnelPathRibbonTangentInto, tunnelRibbonSampleU, tunnelCorePoseInto } from '../utils/tunnelPath.js';
+import { isTrefoilRoute, makeTrefoilRoute, resolveTrefoilRouteForMeshesInto } from '../utils/trefoilRoute.js';
+import { tunnelDockForMeshInto, tunnelDockWidth, tunnelGaugeAt, makeTunnelPath, buildTunnelPathInto, buildTrefoilTunnelPathInto, tunnelPathRibbonInto, tunnelPathRibbonTangentInto, tunnelRibbonSampleU, tunnelCorePoseInto } from '../utils/tunnelPath.js';
 import { tunnelCharges, tunnelChargeState } from './chaosStormBridge.js';
 
 /**
@@ -268,13 +269,17 @@ function createCordGeometry(maxStrands) {
  * where it plugs in. Both arms follow the same smooth shoulders as the focus band.
  */
 const cordPath = makeTunnelPath();
+const _trefoilCord = { route: null, size: 0, qA: null, qB: null };
 const cordPoint = new THREE.Vector3(), cordTangent = new THREE.Vector3();
-function fillCord(attrs, slot, startPos, midAPos, midBPos, endPos, width, dockWidth, colorA, colorB, heat, guard, flipP1 = 0, flipP2 = 0, charge = 0, front = 0, surge = _surgeColor) {
+function fillCord(attrs, slot, startPos, midAPos, midBPos, endPos, width, dockWidth, colorA, colorB, heat, guard, flipP1 = 0, flipP2 = 0, charge = 0, front = 0, surge = _surgeColor, trefoil = null) {
   const { pos, tan, col, tt, wid, heatArr, chargeArr, frontArr, surgeArr } = attrs;
   const halfSegs = CORD_SEGS / 2;
   const base = slot * VERTS_PER_STRAND;
 
-  buildTunnelPathInto(cordPath, startPos, _faceNorm1, endPos, _faceNorm2, midAPos, midBPos, _coreCenter);
+  // The player's trefoil route rounds the core, so it keeps its width there.
+  if (trefoil) buildTrefoilTunnelPathInto(cordPath, startPos, _faceNorm1, endPos, _faceNorm2, trefoil.route, trefoil.size, trefoil.qA, trefoil.qB);
+  else buildTunnelPathInto(cordPath, startPos, _faceNorm1, endPos, _faceNorm2, midAPos, midBPos, _coreCenter);
+  if (trefoil) dockWidth = width;
 
   for (let i = 0; i <= CORD_SEGS; i++) {
     const t = tunnelRibbonSampleU(i, CORD_SEGS);
@@ -348,6 +353,9 @@ const RestingCords = ({ tunnels, cubieRefs, focusIds, maxStrands, raisedPresenta
   const chargeCacheRef = useRef(new Float32Array(maxStrands));
 
   const previousZoom = useRef(1);
+  // The trefoil route (WORM only): one route record per cord slot, and the mode last drawn.
+  const trefoilRoutesRef = useRef([]);
+  const lastTrefoilRef = useRef(false);
   const uniforms = useMemo(() => ({
     uTime:    { value: 0 },
     uOpacity: { value: IDLE_OPACITY },
@@ -378,6 +386,9 @@ const RestingCords = ({ tunnels, cubieRefs, focusIds, maxStrands, raisedPresenta
     const nowMs = tunnelCharges.size ? performance.now() : 0;
     const state = useGameStore.getState(), size = state.size;
     const coreZoom = state.wormHealerMode ? (tunnelState.coreZoom ?? 1) : 1;
+    const onTrefoil = state.wormHealerMode && isTrefoilRoute();
+    if (onTrefoil !== lastTrefoilRef.current) moved = true;
+    lastTrefoilRef.current = onTrefoil;
     tunnelCorePoseInto(_coreCenter.set(0, 0, 0), coreZoom, tunnelState.coreZoomAnchor);
     if (coreZoom !== previousZoom.current) moved = true;
     previousZoom.current = coreZoom;
@@ -457,7 +468,17 @@ const RestingCords = ({ tunnels, cubieRefs, focusIds, maxStrands, raisedPresenta
         _colorB.set(t.color2);
         // Anchors after flip motion, so a shaking tile carries its guard plane.
         setTileGuard(_tileGuard, _vStart, _faceNorm1, _vEnd, _faceNorm2);
-        fillCord(attrs, slot, _vStart, _midA, _midB, _vEnd, width, tunnelDockWidth(size) * coreZoom, _colorA, _colorB, heat, _tileGuard, flipP1, flipP2, charge, front, surgeColor);
+        let trefoil = null;
+        if (onTrefoil) {
+          const routes = trefoilRoutesRef.current;
+          while (routes.length <= slot) routes.push(makeTrefoilRoute());
+          const route = resolveTrefoilRouteForMeshesInto(routes[slot], t.id, t.meshIdx1, t.dirKey1, t.gridId2, t.meshIdx2, t.dirKey2, size);
+          if (route.valid) {
+            _trefoilCord.route = route; _trefoilCord.size = size; _trefoilCord.qA = mesh1.quaternion; _trefoilCord.qB = mesh2.quaternion;
+            trefoil = _trefoilCord;
+          }
+        }
+        fillCord(attrs, slot, _vStart, _midA, _midB, _vEnd, width, tunnelDockWidth(size) * coreZoom, _colorA, _colorB, heat, _tileGuard, flipP1, flipP2, charge, front, surgeColor, trefoil);
       }
       slot++;
     }
