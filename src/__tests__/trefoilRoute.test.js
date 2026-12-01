@@ -245,6 +245,39 @@ describe('the same route ridden either way', () => {
       }
     }
   });
+
+  // A scrambled route whose folds are cut must still be one route: the band is
+  // built from one mouth and a rider can enter at either. Cutting once read its
+  // own fresh marks while it widened them, so the order folds were met in
+  // changed the cut (0.02 apart on this 4×4 pair, ridden either way).
+  const reversalGap = (idA, a, idB, b, size) => {
+    const fwd = makeTunnelPath(), back = makeTunnelPath();
+    buildFor(fwd, idA, a, idB, b, size);
+    buildFor(back, idB, b, idA, a, size);
+    let gap = Math.abs(back.total - fwd.total);
+    for (let k = 0; k <= 40; k++) {
+      tunnelPathArcPointInto(_p, fwd, fwd.total * k / 40);
+      tunnelPathArcPointInto(_q, back, back.total * (1 - k / 40));
+      gap = Math.max(gap, _p.distanceTo(_q));
+    }
+    return gap;
+  };
+
+  it('is the same route either way where a scramble\'s folds are cut', () => {
+    const a = { x: 1, y: 1, z: 3, dirKey: 'PZ' }, b = { x: 1, y: 0, z: 2, dirKey: 'NY' };
+    expect(reversalGap('M1-010', a, 'M4-010', b, 4)).toBeLessThan(1e-6);
+  });
+
+  it('is the same route either way on every scrambled pair, 2×2 to 8×8', () => {
+    for (const size of [2, 3, 4, 5, 6, 8]) {
+      let worst = 0;
+      for (const seed of [1, 2, 3]) {
+        const { cubies } = scramble(size, 20, seed * 613 + size);
+        for (const { idA, idB, a, b } of livePairs(cubies, size)) worst = Math.max(worst, reversalGap(idA, a, idB, b, size));
+      }
+      expect(worst, `${size}×${size}`).toBeLessThan(1e-6);
+    }
+  });
 });
 
 // ── Scrambles: the game's own slice turns and partner lookup ────────────────

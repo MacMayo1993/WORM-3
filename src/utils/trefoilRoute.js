@@ -514,10 +514,12 @@ function tightestBend(c) {
 /**
  * Mark the stretch round every point that bends tighter than FOLD_RADIUS (a
  * point already cut widens its whole cut stretch), then lay each marked
- * stretch on its chord. Points are tested before any is marked, so the route
+ * stretch on its chord. Points are tested before any is marked, and earlier
+ * stretches are read from the mask as it stood before this pass, so the route
  * and its reverse cut alike. False when nothing bends that tightly.
  */
 const _fold = new Uint8Array(K + 1);
+const _prevCut = new Uint8Array(K + 1);
 function cutFolds(c) {
   const pts = c.pts;
   let found = false;
@@ -526,12 +528,15 @@ function cutFolds(c) {
     if (_fold[i]) found = true;
   }
   if (!found) return false;
+  // Earlier rounds' stretches and how far each widens are read from a copy that
+  // this pass's marks never touch, so folds give the same marks in any order.
+  _prevCut.set(_cut);
   for (let i = 2; i <= K - 2; i++) {
     if (!_fold[i]) continue;
     let lo = i, hi = i;
-    while (lo > 2 && _cut[lo - 1] === 1) lo--;
-    while (hi < K - 2 && _cut[hi + 1] === 1) hi++;
-    const grow = _cut[i] === 1 ? 2 : 1;
+    while (lo > 2 && _prevCut[lo - 1]) lo--;
+    while (hi < K - 2 && _prevCut[hi + 1]) hi++;
+    const grow = _prevCut[i] ? 2 : 1;
     for (let j = Math.max(2, lo - grow); j <= Math.min(K - 2, hi + grow); j++) _cut[j] = 2;
   }
   for (let lo = 2; lo <= K - 2; lo++) {
