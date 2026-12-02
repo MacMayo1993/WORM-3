@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  exportSave, parseSave, persistSave, savePersistence, saveFileName, serializeSave, stageSave, writeSave
+  discardPendingSave, exportSave, parseSave, pendingSaveProblem, persistSave, retryPendingSave, saveFileName, savePersistence,
+  saveProblemText, serializeSave, stageSave, writeSave
 } from '../../../progression/saveFile.js';
 import '../../ui/arcadeTheme.css';
 import './saveSection.css';
@@ -10,6 +11,8 @@ import './saveSection.css';
 // The save lives only in this browser, so this is where a player keeps a copy,
 // moves it to another device, starts over, or asks the browser to keep it.
 // Import and reset stage the new save and reload (saveFile.js explains why).
+// A staged save that could not be laid down (no room in storage) is kept and
+// reported here until the player retries or discards it.
 
 const PERSISTENCE_TEXT = {
   persisted: 'Protected: this browser won’t clear your save to free up space.',
@@ -33,6 +36,8 @@ export default function SaveSection({ reload = () => window.location.reload() })
   const [message, setMessage] = useState('');
   // { kind: 'import', save } or { kind: 'reset' } while a replace waits for a yes.
   const [confirming, setConfirming] = useState(null);
+  // A failed import or reset kept from the last launch (saveFile.js).
+  const [problem, setProblem] = useState(() => pendingSaveProblem());
   const fileRef = useRef(null);
   const confirmRef = useRef(null);
 
@@ -68,10 +73,17 @@ export default function SaveSection({ reload = () => window.location.reload() })
   };
 
   const replace = () => {
-    const data = confirming.kind === 'import' ? confirming.save.data : null;
-    if (!stageSave(data)) writeSave(data);
-    reload();
+    const save = confirming.kind === 'import' ? confirming.save : null;
+    if (stageSave(save)) { reload(); return; }
+    // No room to stage it: write it now. writeSave puts the old save back if it fails.
+    const result = writeSave(save?.data ?? null);
+    if (result.ok) { reload(); return; }
+    setConfirming(null);
+    setMessage(saveProblemText({ kind: confirming.kind, ...result }));
   };
+
+  const retry = () => { if (retryPendingSave()) reload(); else setMessage('The import could not be tried again. Import the file again.'); };
+  const discard = () => { discardPendingSave(); setProblem(null); setMessage('Import discarded. Your save is unchanged.'); };
 
   const keep = async () => {
     const granted = await persistSave({ ask: true });
@@ -91,6 +103,16 @@ export default function SaveSection({ reload = () => window.location.reload() })
           {PERSISTENCE_TEXT[persistence]}
           {persistence === 'best-effort' && <> <button type="button" className="save-link" onClick={keep}>Ask it to keep my save</button></>}
         </p>
+      )}
+
+      {problem && !confirming && (
+        <div className="save-confirm" role="alert">
+          <p className="save-text">{saveProblemText(problem)}</p>
+          <div className="save-keys">
+            <button type="button" className="arcade-key" onClick={retry}>Try again</button>
+            <button type="button" className="arcade-key" onClick={discard}>{problem.kind === 'reset' ? 'Cancel the reset' : 'Discard import'}</button>
+          </div>
+        </div>
       )}
 
       {confirming ? (

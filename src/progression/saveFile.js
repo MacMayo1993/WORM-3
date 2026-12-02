@@ -11,17 +11,32 @@
 // one. Instead the new save is staged in sessionStorage (PENDING_SAVE_KEY) and
 // the page reloads; applyPendingSave() runs from the first import in main.jsx,
 // before the store reads storage, and lays it down then.
+//
+// Laying a save down can fail: staging it in sessionStorage says nothing about
+// room in localStorage, which other apps on the origin share. writeSave() keeps
+// a copy of everything it replaces and puts it back exactly if any write
+// throws, and applyPendingSave() keeps a failed import (marked, so it is not
+// retried on every launch) for the player to retry or discard, and reports it.
 
 export const SAVE_FORMAT = 'worm3-save';
 export const SAVE_FORMAT_VERSION = 1;
 export const PENDING_SAVE_KEY = 'worm3_pending_save';
 
 const SAVE_KEY = /^worm3[_-]/;
-// Device-only or one-shot entries: the ?unlockall test switch, the stale-chunk
-// reload guard, the settings parked during the demo, and the staging slot.
-export const LOCAL_ONLY_KEYS = new Set(['worm3_unlock_all', 'worm3_chunk_reload', 'worm3_predemo_settings', PENDING_SAVE_KEY]);
+// Entries that never travel with a save, in two kinds.
+// The device's own: the ?unlockall test switch, the stale-chunk reload guard and
+// the staging slot. An import or a reset leaves them where they are.
+export const DEVICE_KEYS = new Set(['worm3_unlock_all', 'worm3_chunk_reload', PENDING_SAVE_KEY]);
+// One-shot entries that would undo a replace after the reload, so a replace
+// clears them. The demo parks the player's settings here, and its recovery
+// effect (useDemoMode) writes them back on the next launch: left in place they
+// overwrote imported settings, or brought back settings a reset had erased.
+export const CLEARED_ON_REPLACE = new Set(['worm3_predemo_settings']);
+export const LOCAL_ONLY_KEYS = new Set([...DEVICE_KEYS, ...CLEARED_ON_REPLACE]);
 
 export const isSaveKey = key => typeof key === 'string' && SAVE_KEY.test(key) && !LOCAL_ONLY_KEYS.has(key);
+// What a replace removes: the save, and the entries that would undo it.
+const isReplacedKey = key => isSaveKey(key) || CLEARED_ON_REPLACE.has(key);
 
 const storageKeys = storage => {
   const keys = [];
@@ -60,38 +75,117 @@ export function parseSave(text) {
   return { ok: true, save: { ...save, data }, entries };
 }
 
-/** Replaces the game's entries in storage with the save's (or with nothing, for a reset). */
+const isQuotaError = error => error?.name === 'QuotaExceededError' || error?.name === 'NS_ERROR_DOM_QUOTA_REACHED'
+  || error?.code === 22 || error?.code === 1014;
+
+/**
+ * Replaces the game's entries in storage with the save's (or with nothing, for a
+ * reset), clearing the entries that would undo it (CLEARED_ON_REPLACE).
+ * Returns { ok: true }, or { ok: false, reason: 'quota' | 'storage', restored }
+ * after putting every replaced entry back as it was; `restored` is false only
+ * if that rollback itself could not be written.
+ */
 export function writeSave(data, storage = globalThis.localStorage) {
-  for (const key of storageKeys(storage)) if (isSaveKey(key)) storage.removeItem(key);
-  for (const [key, value] of Object.entries(data || {})) if (isSaveKey(key) && typeof value === 'string') storage.setItem(key, value);
+  let backup = [];
+  try {
+    backup = storageKeys(storage).filter(isReplacedKey).map(key => [key, storage.getItem(key)]);
+    for (const [key] of backup) storage.removeItem(key);
+    for (const [key, value] of Object.entries(data || {})) if (isSaveKey(key) && typeof value === 'string') storage.setItem(key, value);
+    return { ok: true };
+  } catch (error) {
+    let restored = true;
+    try {
+      // Take out what this write managed to add, then put the old save back.
+      for (const key of storageKeys(storage).filter(isReplacedKey)) storage.removeItem(key);
+      for (const [key, value] of backup) storage.setItem(key, value);
+    } catch {
+      restored = false;
+    }
+    return { ok: false, reason: isQuotaError(error) ? 'quota' : 'storage', restored };
+  }
 }
 
 /**
- * Stages an import (a parsed save's data) or a reset (null) for the next load.
- * Returns false when sessionStorage is unavailable; the caller then writes
+ * Stages an import (a parsed save) or a reset (null) for the next load.
+ * Returns false when sessionStorage cannot hold it; the caller then writes
  * directly, which is right everywhere but the race described above.
  */
-export function stageSave(data, session = globalThis.sessionStorage) {
+export function stageSave(save, session = globalThis.sessionStorage) {
+  const pending = save ? { kind: 'import', exportedAt: save.exportedAt ?? null, data: save.data ?? {} } : { kind: 'reset', data: {} };
   try {
-    session.setItem(PENDING_SAVE_KEY, JSON.stringify({ data: data ?? {} }));
+    session.setItem(PENDING_SAVE_KEY, JSON.stringify(pending));
     return true;
   } catch {
     return false;
   }
 }
 
-/** Lays down a staged import or reset. Runs once, before the store loads. */
-export function applyPendingSave(storage = globalThis.localStorage, session = globalThis.sessionStorage) {
-  let pending;
+const readPending = session => {
   try {
-    pending = session?.getItem(PENDING_SAVE_KEY);
-    if (pending === null || pending === undefined) return false;
-    session.removeItem(PENDING_SAVE_KEY);
-    writeSave(JSON.parse(pending).data, storage);
-    return true;
+    const raw = session?.getItem(PENDING_SAVE_KEY);
+    if (raw === null || raw === undefined) return null;
+    const pending = JSON.parse(raw);
+    return pending && typeof pending.data === 'object' && pending.data !== null ? pending : { unreadable: true };
   } catch {
-    return false;
+    return { unreadable: true };
   }
+};
+
+/**
+ * Lays down a staged import or reset. Runs once, before the store loads.
+ * Returns { status: 'none' | 'applied' | 'failed' }. A failure keeps the
+ * staged save, marked `failed`, so this launch reports it (`fresh`) and later
+ * launches leave it for the player (Settings → About → Your save) instead of
+ * rewriting the save on every start.
+ */
+export function applyPendingSave(storage = globalThis.localStorage, session = globalThis.sessionStorage) {
+  const pending = readPending(session);
+  if (!pending) return { status: 'none' };
+  if (pending.unreadable) {
+    // Nothing to retry: a staged save that cannot be read is dropped, and said so.
+    try { session.removeItem(PENDING_SAVE_KEY); } catch { /* storage gone */ }
+    return { status: 'failed', fresh: true, kind: 'import', reason: 'unreadable', restored: true };
+  }
+  if (pending.failed) return { status: 'failed', fresh: false, kind: pending.kind, ...pending.failed };
+  const result = writeSave(pending.data, storage);
+  if (result.ok) {
+    try { session.removeItem(PENDING_SAVE_KEY); } catch { /* storage gone */ }
+    return { status: 'applied', kind: pending.kind };
+  }
+  const failed = { reason: result.reason, restored: result.restored };
+  // If the mark cannot be written, the unmarked copy stays and is retried next launch.
+  try { session.setItem(PENDING_SAVE_KEY, JSON.stringify({ ...pending, failed })); } catch { /* kept as staged */ }
+  return { status: 'failed', fresh: true, kind: pending.kind, ...failed };
+}
+
+/** A staged save that could not be laid down, waiting for the player, or null. */
+export function pendingSaveProblem(session = globalThis.sessionStorage) {
+  const pending = readPending(session);
+  return pending?.failed ? { kind: pending.kind, exportedAt: pending.exportedAt ?? null, ...pending.failed } : null;
+}
+
+/** Clears a failed import's mark so the next launch tries it again. */
+export function retryPendingSave(session = globalThis.sessionStorage) {
+  const pending = readPending(session);
+  if (!pending?.failed) return false;
+  const { failed: _failed, ...again } = pending;
+  try { session.setItem(PENDING_SAVE_KEY, JSON.stringify(again)); return true; } catch { return false; }
+}
+
+/** Drops a failed import; the save on the device stays as it is. */
+export function discardPendingSave(session = globalThis.sessionStorage) {
+  try { session.removeItem(PENDING_SAVE_KEY); } catch { /* storage gone */ }
+}
+
+/** One sentence for the player about a save that could not be laid down. */
+export function saveProblemText(problem) {
+  if (!problem) return '';
+  const what = problem.kind === 'reset' ? 'The reset could not be finished' : problem.reason === 'quota'
+    ? 'The save you imported didn’t fit in this browser’s storage' : 'The save you imported couldn’t be written to this browser’s storage';
+  if (problem.reason === 'unreadable') return 'The save you imported couldn’t be read back after the reload, so your save was left as it was. Import the file again.';
+  return problem.restored
+    ? `${what}, so your previous save was kept.${problem.reason === 'quota' ? ' Free up space for this site, then try again.' : ' Try again.'}`
+    : `${what}, and part of your previous save couldn’t be put back. Export what is left before you close this tab.`;
 }
 
 // ── Persistent storage ───────────────────────────────────────────────────────
