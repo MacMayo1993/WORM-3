@@ -1224,6 +1224,8 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
     // mount-time snapshot is exact for as long as this menu is visible. Keeping it out
     // of the store removes a 10 Hz set() whose only effect was selector churn app-wide.
     const wormholeCountdown = wormClock.countdown;
+    // The run's clock, from the same bridge: the store only records it at the end.
+    const timeAlive = Math.max(wormTimeAlive || 0, Math.floor(wormClock.timeAlive || 0));
 
     return (
         // Not fixed: the pause menu lives inside the HUD's stacking context and must
@@ -1242,7 +1244,7 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
                     </div>
 
                     <StatTiles columns={4} stats={[
-                        ['Time', formatTime(wormTimeAlive)],
+                        ['Time', formatTime(timeAlive)],
                         ['Healed', wormHealedCount],
                         ['Orbs', wormSessionOrbs],
                         storyId ? [`Ch ${storyChapterId(storyId)}`, `${storyChapterIndex(storyId)}/${STORY_CHAPTER_SIZE}`] : ['Burrow', wormGamePhase === 'finalHealing' ? 'Final' : `${wormholeCountdown.toFixed(1)}s`],
