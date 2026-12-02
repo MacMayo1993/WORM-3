@@ -769,9 +769,12 @@ export default function WORM3() {
   }, [setShowWelcome, markIntroSeen, armSceneGate]);
 
   // Main menu action handlers
+  // Whether the pack chooser was opened from Flip Cube's path screen (its Back returns there).
+  const packSelectFromCubeRef = useRef(false);
   const handleStartCampaign = useCallback(() => {
     useGameStore.getState().setShowMainMenu(false);
     setShowCubeModeSelect(false);
+    packSelectFromCubeRef.current = false;
     // Open the campaign chooser. Story used to jump straight into chapter 1, so
     // the chapter map (completion, stars, the locked ladder) was reachable only
     // from the in-game More sheet, and two shipped packs had no entry at all.
@@ -904,6 +907,21 @@ export default function WORM3() {
     setShowCubeModeSelect(false);
     useGameStore.getState().setShowMainMenu(true);
   }, []);
+
+  // Flip Cube's path screen opens the pack chooser (the puzzle campaigns and the
+  // Daily Descent), which used to be reachable only from inside Teach; its Back
+  // then returns to that screen rather than all the way to the menu.
+  const handleCubeModePacks = useCallback(() => {
+    packSelectFromCubeRef.current = true;
+    setShowCubeModeSelect(false);
+    useGameStore.getState().setShowPackSelect(true);
+  }, []);
+  const handlePackSelectBack = useCallback(() => {
+    if (!packSelectFromCubeRef.current) { handleHomeFromGame(); return; }
+    packSelectFromCubeRef.current = false;
+    useGameStore.getState().setShowPackSelect(false);
+    setShowCubeModeSelect(true);
+  }, [handleHomeFromGame]);
 
   const handleMenuTeach = useCallback(() => {
     const state = useGameStore.getState();
@@ -1684,6 +1702,8 @@ export default function WORM3() {
               onCubeModeRubiks: handleMenuFreeplay,
               onCubeModeDisparity: handleMenuDisparity,
               onCubeModeBack: handleCubeModeBack,
+              onCubeModePacks: handleCubeModePacks,
+              onPackSelectBack: handlePackSelectBack,
               onDisparitySetupComplete: handleDisparitySetupComplete,
               onBetPlaced: handleBetPlaced,
               onBetSkipped: handleBetSkipped,

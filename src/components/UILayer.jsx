@@ -121,7 +121,7 @@ export default function UILayer({
     onMenuPlay, onMenuLevels, onMenuFreeplay, onMenuRandomMode, onMenuTeach,
     onMenuSettings, onMenuBiome, onMenuDisparity, onMenuWormHealer, onMenuStore, onMenuComingSoon, onMenuMobiusCubelet, onMenuContinue,
     onWizardComplete, onWizardCancel, onRandomWizardComplete, onRandomWizardCancel,
-    onCubeModeRubiks, onCubeModeDisparity, onCubeModeBack, onDisparitySetupComplete,
+    onCubeModeRubiks, onCubeModeDisparity, onCubeModeBack, onCubeModePacks, onPackSelectBack, onDisparitySetupComplete,
     onBetPlaced, onBetSkipped, speedThresholdSec, chaosPreview, onBetBack, onChaosReplay,
     onWormSetupComplete, onMobiIntroComplete, onWormWizardCancel, onWormChallenges, onWormRetry, onWormNewGame, onWormStoryNext, onDemoSkipStep, onDemoExit,
     onFaceRotate, onTileRotation, onTileFaceRotation,
@@ -513,7 +513,7 @@ export default function UILayer({
 
       <ScreenTransition show={showPackSelect}>
         <Suspense fallback={<ScreenFallback label="Loading chapters" />}>
-          <PackSelectScreen onSelectPack={onSelectPack} onBack={onBackToMainMenu} />
+          <PackSelectScreen onSelectPack={onSelectPack} onBack={onPackSelectBack ?? onBackToMainMenu} />
         </Suspense>
       </ScreenTransition>
 
@@ -545,6 +545,7 @@ export default function UILayer({
             onLevels={() => onSelectPack('flip-puzzles')}
             onRubiks={onCubeModeRubiks}
             onDisparity={onCubeModeDisparity}
+            onPacks={onCubeModePacks}
             onBack={onCubeModeBack}
           />
         </Suspense>
