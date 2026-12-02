@@ -31,6 +31,8 @@ Title, author, source URL and licence for the nine come from the `asset.extras` 
 |---|---|---|
 | `lounge.exr` | 25 MB | **Poly Haven, "Aft Lounge"** (CC0). The EXR header records the Poly Haven conversion command. Credited in app. |
 | `umbrella.exr` | 21 MB | **Poly Haven, "Outdoor Umbrellas"** (CC0). Same evidence. Credited in app. |
+| `presets/potsdamer_platz_1k.hdr` | 1.5 MB | **Poly Haven, "Potsdamer Platz"** (CC0), drei's `city` preset, copied from [pmndrs/drei-assets@456060a](https://github.com/pmndrs/drei-assets/tree/456060a26bbeb8fdf79326f224b6d99b8bcce736/hdri). The header says "Made with Adobe Photoshop" (drei re-saved it), so the guard test holds it to that recorded source instead. Credited in app. |
+| `presets/dikhololo_night_1k.hdr` | 1.7 MB | **Poly Haven, "Dikhololo Night"** (CC0), drei's `night` preset, same source and same evidence. Credited in app. |
 | `beach.hdr` | 21 MB | Unverified: no provenance in the file |
 | `cave.exr` | 7.5 MB | Unverified |
 | `cobblestone.exr` | 2.3 MB | Unverified |
@@ -47,9 +49,9 @@ The file names resemble common Poly Haven and similar HDRI libraries, but a name
 
 `environments/thumbnails/` holds generated previews of the above; they inherit each map's status.
 
-### Runtime third-party fetch
+### Runtime third-party fetch (resolved)
 
-`SafeEnvironment` loads one more environment map at runtime, `potsdamer_platz_1k.hdr`, through drei's `Environment` preset. That resolves to `raw.githack.com/pmndrs/drei-assets/...`, a third-party CDN, on every cold start. The game continues without reflections when it fails to load (it logged exactly that in every blocked-network run), but a public release depends on that host's uptime and privacy practices. It is a Poly Haven CC0 map, so self-hosting it in `public/` is allowed and removes the dependency.
+`SafeEnvironment` used to load drei's `city` preset (`potsdamer_platz_1k.hdr`) from `raw.githack.com` on every cold start, and the Level 10 cutscene its `night` preset. Both are now shipped in `public/environments/presets/` and loaded from the game's own origin (`useOptionalEnvironment.js`); the other preset names, reachable only from a theme saved before they were retired, take the city map. No environment map is fetched from a third-party host.
 
 ## 3. Images and art
 

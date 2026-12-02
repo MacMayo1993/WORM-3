@@ -6,8 +6,8 @@ import { raisedPortalPosition } from '../raisedPortalPosition.js';
 import { tunnelState } from '../tunnelProgressBridge.js';
 import { liveRotation } from '../liveRotation.js';
 import { wormBuffs } from '../wormBuffs.js';
-import { FACE_NORMALS } from './constants.js';
-import { readableTunnelExit } from './tunnelReadout.js';
+import { FACE_NORMALS, WORM_HEAD_RADIUS } from './constants.js';
+import { headOutlineRadius, readableTunnelExit } from './tunnelReadout.js';
 
 const forward = new Vector3(0, 0, 1);
 
@@ -16,7 +16,7 @@ export function TunnelReadability({ worm, size }) {
     const exitRef = useRef();
     const headRef = useRef();
     const pose = useMemo(() => ({ exitRot: new Quaternion(), lens: new Vector3(), aim: new Vector3() }), []);
-    useFrame(({ camera }) => {
+    useFrame(({ camera, size: view }) => {
         const exitMesh = exitRef.current, headMesh = headRef.current;
         const state = useGameStore.getState();
         const phase = worm.phase.current;
@@ -50,8 +50,7 @@ export function TunnelReadability({ worm, size }) {
             headMesh.visible = depth > camera.near + .025;
             if (!headMesh.visible) return;
             headMesh.quaternion.copy(camera.quaternion);
-            const scale = Math.max(.09, Math.min(.22, depth * .13));
-            headMesh.scale.setScalar(scale);
+            headMesh.scale.setScalar(headOutlineRadius(worm.headDrawRadius ?? WORM_HEAD_RADIUS, depth, camera.fov ?? 50, view?.height ?? 600));
         }
     });
 
@@ -61,7 +60,7 @@ export function TunnelReadability({ worm, size }) {
             <meshBasicMaterial color="#fff0c2" toneMapped={false} depthWrite={false} />
         </mesh>
         <mesh ref={headRef} visible={false} name="tunnel-head-outline" renderOrder={30}>
-            <ringGeometry args={[.91, 1, 32]} />
+            <ringGeometry args={[.86, 1, 32]} />
             <meshBasicMaterial color="#ffefc7" transparent opacity={.8} depthWrite={false} depthTest={false} toneMapped={false} />
         </mesh>
     </>;

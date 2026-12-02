@@ -328,6 +328,9 @@ export function WormBody({ worm, size }) {
             headRadius * worm.pickupHeadScale * worm.tunnelHeadScale);
         worm.tunnelHeadScale *= rideFit.current.scale;
         worm.tunnelHeadShift = rideFit.current.shift;
+        // The head as drawn this frame (show size, gulp and ride fit), for
+        // accents that must hug it rather than guess (TunnelReadability's outline).
+        worm.headDrawRadius = headRadius * worm.pickupHeadScale * worm.tunnelHeadScale;
         // Portal arrival (StoryArrival): the head pops out of a portal on its own
         // tile and the body uncoils behind it; `tuck` of it is still in the hole.
         const arrival = worm.arrival?.active ? worm.arrival : null;

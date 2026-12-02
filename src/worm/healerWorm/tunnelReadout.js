@@ -103,3 +103,18 @@ export function traversalCue(need, pending, cleared, crossing = false) {
     detail: danger || need.locked ? undefined : heals ? 'Tunnel will heal after your tail clears.' : 'Tunnel will not heal.',
   };
 }
+
+// The outline sits just outside the head as drawn (WormBody's headDrawRadius),
+// and never shrinks below a few pixels so a far head is still marked. It used
+// to be sized to the camera distance (0.13 × depth), a fixed ~7° of the view
+// whatever the head's size: with the head small and far down the core's
+// opening, and the crossing shot narrowed onto it, that drew a wide cream
+// circle round the anti-cube's aperture instead of round the worm.
+export const HEAD_OUTLINE_GAP = 1.35;
+export const HEAD_OUTLINE_MIN_PX = 9;
+
+/** World radius of the head outline at `depth` from a camera of `fovDeg` over `viewHeight` pixels. */
+export function headOutlineRadius(headRadius, depth, fovDeg, viewHeight) {
+  const perPixel = (2 * depth * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, viewHeight);
+  return Math.max(headRadius * HEAD_OUTLINE_GAP, HEAD_OUTLINE_MIN_PX * perPixel);
+}

@@ -1,0 +1,12 @@
+/* Settings → About → Your save (SaveSection.jsx). Loaded with the section, so
+   none of it is in the first-load stylesheet. */
+.save-text { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--night-text-muted); }
+.save-persistence[data-state="persisted"] { color: #1f6b3a; font-weight: 700; }
+.save-link { padding: 0; border: 0; background: none; color: var(--arcade-ink-strong); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.save-link:focus-visible { outline: 3px solid var(--arcade-focus); outline-offset: 2px; }
+.save-keys { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.save-keys .arcade-key { min-height: 44px; padding: 8px 14px; font-size: 12px; }
+.save-keys .arcade-key.save-key--danger { color: #a8321f; border-color: #c9796b; }
+.save-confirm { padding: 10px 12px; border: 2px solid #c9796b; border-radius: 14px; background: #fff3ec; }
+.save-confirm:focus { outline: none; }
+.save-message:empty { display: none; }

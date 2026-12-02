@@ -41,9 +41,14 @@ export const MODEL_CHANGES = 'Scaled, rotated and repeated as biome backdrops, w
 // Poly Haven publishes under CC0, which needs no credit; they get one anyway.
 // The other maps in public/environments carry no provenance and are listed as
 // unverified in docs/ASSET_CREDITS.md rather than credited on a guess.
+// `via` marks a copy whose header no longer names Poly Haven (drei re-saved its
+// presets in Photoshop): the guard test then holds it to that recorded source.
+export const DREI_ASSETS = 'https://github.com/pmndrs/drei-assets/tree/456060a26bbeb8fdf79326f224b6d99b8bcce736/hdri';
 export const ENVIRONMENT_CREDITS = [
   { file: 'environments/lounge.exr', title: 'Aft Lounge', slug: 'aft_lounge' },
-  { file: 'environments/umbrella.exr', title: 'Outdoor Umbrellas', slug: 'outdoor_umbrellas' }
+  { file: 'environments/umbrella.exr', title: 'Outdoor Umbrellas', slug: 'outdoor_umbrellas' },
+  { file: 'environments/presets/potsdamer_platz_1k.hdr', title: 'Potsdamer Platz', slug: 'potsdamer_platz', via: DREI_ASSETS },
+  { file: 'environments/presets/dikhololo_night_1k.hdr', title: 'Dikhololo Night', slug: 'dikhololo_night', via: DREI_ASSETS }
 ];
 export const ENVIRONMENT_SOURCE = { name: 'Poly Haven', url: 'https://polyhaven.com/', license: 'CC0' };
 
