@@ -32,7 +32,7 @@ export default function WormCountdownOverlay({ step, arrival = false }) {
         <span className="worm-countdown-digit">{step}</span>
         <span className="worm-countdown-ready">GET READY</span>
         {/* A first run's full arrival skips to GO on a tap or key (HealerWormMode). */}
-        {arrival && <span className="worm-countdown-skip">Tap to skip</span>}
+        {arrival && <span className="worm-countdown-skip"><span className="worm-countdown-skip-touch">Tap to skip</span><span className="worm-countdown-skip-pointer">Click or press a key to skip</span></span>}
         <div className="worm-countdown-pips">{[3, 2, 1].map(value =>
           <i key={value} data-lit={value >= step} style={{ '--pip-color': BEAT_COLORS[value] }} />
         )}</div>

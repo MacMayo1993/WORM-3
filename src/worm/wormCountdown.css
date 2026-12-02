@@ -177,12 +177,23 @@
 .worm-countdown--arrival .worm-countdown-digit { font-size: 56px; -webkit-text-stroke-width: 2px; }
 .worm-countdown--arrival .worm-countdown-ready { margin-top: 7px; }
 .worm-countdown--arrival .worm-countdown-pips { margin-top: 6px; }
+/* The hint sits straight over the 3D scene, so it carries its own ivory backing:
+   bare ink at 72% vanished on the red and green tiles. Any pointer or key skips,
+   so a mouse is told to click, a phone to tap. */
 .worm-countdown-skip {
   margin-top: 8px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--countdown-ink);
+  border-radius: 999px;
+  background: #fffdf4e6;
   color: var(--countdown-ink);
   font: 800 11px/1 var(--countdown-ui);
-  letter-spacing: .08em;
-  opacity: .72;
+  letter-spacing: .06em;
+}
+.worm-countdown-skip-pointer { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .worm-countdown-skip-touch { display: none; }
+  .worm-countdown-skip-pointer { display: inline; }
 }
 .worm-countdown--arrival .worm-countdown-word { font-size: 48px; }
 @media (max-height: 500px) {
