@@ -75,7 +75,9 @@ const MIN_BEND = 0.075;
 const MIN_FILLET = 0.2;
 // The band's edges keep at least this share of the centreline's progress.
 const BAND_FOLD_FLOOR = 0.1;
-const minBendScrambled = size => (size >= 5 ? 0.08 : 0.028);
+// Scrambled, 2×2–4×4 keep above 0.05 (once 0.028, before a scrambled loop
+// stopped leaving a cusp) and 5×5 up above 0.08.
+const minBendScrambled = size => (size >= 5 ? 0.08 : 0.05);
 
 describe('trefoil reference curve', () => {
   it('visits the six face centres at its marked parameters', () => {
@@ -241,6 +243,39 @@ describe('the same route ridden either way', () => {
           expect(_p.distanceTo(_q)).toBeLessThan(1e-4);
         }
       }
+    }
+  });
+
+  // A scrambled route whose folds are cut must still be one route: the band is
+  // built from one mouth and a rider can enter at either. Cutting once read its
+  // own fresh marks while it widened them, so the order folds were met in
+  // changed the cut (0.02 apart on this 4×4 pair, ridden either way).
+  const reversalGap = (idA, a, idB, b, size) => {
+    const fwd = makeTunnelPath(), back = makeTunnelPath();
+    buildFor(fwd, idA, a, idB, b, size);
+    buildFor(back, idB, b, idA, a, size);
+    let gap = Math.abs(back.total - fwd.total);
+    for (let k = 0; k <= 40; k++) {
+      tunnelPathArcPointInto(_p, fwd, fwd.total * k / 40);
+      tunnelPathArcPointInto(_q, back, back.total * (1 - k / 40));
+      gap = Math.max(gap, _p.distanceTo(_q));
+    }
+    return gap;
+  };
+
+  it('is the same route either way where a scramble\'s folds are cut', () => {
+    const a = { x: 1, y: 1, z: 3, dirKey: 'PZ' }, b = { x: 1, y: 0, z: 2, dirKey: 'NY' };
+    expect(reversalGap('M1-010', a, 'M4-010', b, 4)).toBeLessThan(1e-6);
+  });
+
+  it('is the same route either way on every scrambled pair, 2×2 to 8×8', () => {
+    for (const size of [2, 3, 4, 5, 6, 8]) {
+      let worst = 0;
+      for (const seed of [1, 2, 3]) {
+        const { cubies } = scramble(size, 20, seed * 613 + size);
+        for (const { idA, idB, a, b } of livePairs(cubies, size)) worst = Math.max(worst, reversalGap(idA, a, idB, b, size));
+      }
+      expect(worst, `${size}×${size}`).toBeLessThan(1e-6);
     }
   });
 });
@@ -633,7 +668,69 @@ describe('the ridden band', () => {
   });
 });
 
+describe('scrambled rides have no cusps', () => {
+  // Sampled finely enough to catch a reversal a few hundredths long. A scramble
+  // can turn a branch so it doubles back under one face (most often on a
+  // same-face return): smoothing ate only part of that loop and left a cusp,
+  // radius 0.0024 on the 5×5 M1-007 → M4-007 ride on raised pads, and the
+  // ride lens jumped a whole unit in a frame there.
+  const tightest = path => {
+    const N = 1200, h = path.total / N;
+    let worst = Infinity;
+    for (let i = 0; i <= N; i++) {
+      tunnelPathArcTangentInto(_t, path, i * h);
+      if (i) {
+        const turn = _t.angleTo(_q);
+        if (turn > 1e-9) worst = Math.min(worst, h / turn);
+      }
+      _q.copy(_t);
+    }
+    return worst;
+  };
+
+  it('on flat and raised mouths, 2×2 to 8×8', () => {
+    setTunnelRouteMode('trefoil');
+    try {
+      for (const [size, turns] of [[2, 9], [3, 14], [4, 16], [5, 18], [8, 20]]) {
+        for (const pads of [{}, { padHeight: 0.3, padExpansion: wormRaisedAmount(size) }, { padHeight: 0.3, padExpansion: 0.355 }]) {
+          let worst = Infinity;
+          for (const tunnel of allTunnels(size, turns, size * 31 + turns)) {
+            const path = makeTunnelPath();
+            buildTunnelPathForTunnel(path, { ...tunnel, ...pads }, size, 0);
+            worst = Math.min(worst, tightest(path));
+          }
+          expect(worst, `${size}×${size} after ${turns} turns, pads ${JSON.stringify(pads)}`).toBeGreaterThan(minBendScrambled(size));
+        }
+      }
+    } finally {
+      setTunnelRouteMode('core');
+    }
+  });
+
+  it('the 5×5 same-face return that cusped is smooth, and the same either way', () => {
+    setTunnelRouteMode('trefoil');
+    try {
+      const tunnel = allTunnels(5, 18, 5 * 31 + 18).find(t => t.entryGridId === 'M1-007');
+      expect([tunnel.entry.dirKey, tunnel.exit.dirKey]).toEqual(['PY', 'PY']);
+      const pads = { padHeight: 0.3, padExpansion: 0.355 };
+      const fwd = makeTunnelPath(), back = makeTunnelPath();
+      buildTunnelPathForTunnel(fwd, { ...tunnel, ...pads }, 5, 0);
+      buildTunnelPathForTunnel(back, { ...reverseTunnel(tunnel), ...pads }, 5, 0);
+      expect(tightest(fwd)).toBeGreaterThan(MIN_FILLET);
+      expect(back.total).toBeCloseTo(fwd.total, 9);
+      for (let k = 0; k <= 20; k++) {
+        tunnelPathArcPointInto(_p, fwd, fwd.total * k / 20);
+        tunnelPathArcPointInto(_q, back, back.total * (1 - k / 20));
+        expect(_p.distanceTo(_q)).toBeLessThan(1e-6);
+      }
+    } finally {
+      setTunnelRouteMode('core');
+    }
+  });
+});
+
 import { coreZoomBoundsInto } from '../3d/antipodalCore.js';
+import { wormRaisedAmount } from '../game/raisedCubie.js';
 import { makeTunnelCamPose, tunnelCamPoseInto, holdTrefoilLens, TREFOIL_LENS_CORE } from '../worm/tunnelCameraRails.js';
 
 describe('the ride lens on a trefoil ride', () => {
@@ -680,9 +777,11 @@ describe('the ride lens on a trefoil ride', () => {
     // The lens's own bounds once made it jump: a lift cut to nothing for a frame
     // when it gained a sliver of a component toward a face it was near (0.68 in
     // one frame on a scrambled 2×2), and a cap at the core's first hit (0.26).
+    // The scrambled 4×4 and 5×5 rides joined once their routes lost their cusps
+    // (a whole unit in one frame on the 5×5 M4-007 → M1-007 ride).
     setTunnelRouteMode('trefoil');
     try {
-      for (const [size, turns] of [[2, 0], [3, 0], [4, 0], [5, 0], [2, 9], [3, 14]]) {
+      for (const [size, turns] of [[2, 0], [3, 0], [4, 0], [5, 0], [2, 9], [3, 14], [4, 16], [5, 18]]) {
         const pose = makeTunnelCamPose(), prev = new THREE.Vector3();
         let worst = 0;
         for (const tunnel of allTunnels(size, turns, size * 31 + turns)) {
