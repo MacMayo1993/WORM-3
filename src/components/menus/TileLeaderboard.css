@@ -3,7 +3,7 @@
 /* Main panel */
 .tile-leaderboard {
   position: fixed;
-  top: 60px;
+  top: var(--below-top-bar, 80px);
   right: 12px;
   width: 200px;
   background: rgba(0, 0, 0, 0.55);

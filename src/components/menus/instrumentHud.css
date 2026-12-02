@@ -1,4 +1,11 @@
 /* The live scene owns the colour. Instruments use one quiet, tactile family. */
+/* Where a panel pinned under the title bar may start: the bar's bottom plus its
+   5px ledge and a small gap. It follows the bar's own margin and height rules
+   below (wide, narrow and short screens); Flip Cube's dock and the tile
+   leaderboard sat at a fixed 60px and covered the bar's lower edge. */
+:root { --below-top-bar: calc(env(safe-area-inset-top, 0px) + 80px); }
+@media (max-width: 600px) { :root { --below-top-bar: calc(env(safe-area-inset-top, 0px) + 76px); } }
+@media (max-height: 520px) { :root { --below-top-bar: 64px; } }
 .top-app-bar.instrument-hud {
   position: relative; width: calc(100% - 24px); max-width: 880px;
   margin: calc(env(safe-area-inset-top, 0px) + 10px) auto 0;
