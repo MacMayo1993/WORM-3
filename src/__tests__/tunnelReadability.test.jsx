@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import { useGameStore } from '../hooks/useGameStore.js';
 import { TunnelReadability } from '../worm/healerWorm/TunnelReadability.jsx';
-import { traversalCue, tunnelAt } from '../worm/healerWorm/tunnelReadout.js';
+import { HEAD_OUTLINE_GAP, HEAD_OUTLINE_MIN_PX, headOutlineRadius, traversalCue, tunnelAt } from '../worm/healerWorm/tunnelReadout.js';
 import { tunnelState, resetTunnelState } from '../worm/tunnelProgressBridge.js';
 import { liveRotation } from '../worm/liveRotation.js';
 import { resetWormBuffs, wormBuffs } from '../worm/wormBuffs.js';
@@ -73,6 +73,11 @@ it.each([[360, 780], [1280, 720]])('renders a quiet registered mouth and head ou
         expect(head.visible).toBe(true);
         expect(head.position.toArray()).toEqual([.1, .05, 1.08]);
         expect(head.material.depthWrite).toBe(false);
+        // Hugs the head as drawn: with no headDrawRadius published it takes the base head.
+        expect(head.scale.x).toBeCloseTo(headOutlineRadius(.115, 3.92, 55, height), 6);
+        worm.headDrawRadius = .05;
+        frame();
+        expect(head.scale.x).toBeCloseTo(headOutlineRadius(.05, 3.92, 55, height), 6);
         const scale = head.scale.clone();
         frame();
         expect(head.scale.equals(scale)).toBe(true); // no pulse, including reduced motion
@@ -95,4 +100,17 @@ it.each([[360, 780], [1280, 720]])('renders a quiet registered mouth and head ou
         useGameStore.setState(prior, true);
         delete globalThis.IS_REACT_ACT_ENVIRONMENT;
     }
+});
+
+it('sizes the head outline to the head, not to the view', () => {
+    // Filmed at the core: a head ~12 px across the screen inside a ~140 px cream
+    // ring, because the ring was a fixed 0.13 × depth (a set slice of the view).
+    const fov = 30, height = 600, depth = 1.1;
+    const perPixel = 2 * depth * Math.tan(fov * Math.PI / 360) / height;
+    const head = 12 * perPixel;
+    const ringPx = headOutlineRadius(head, depth, fov, height) / perPixel;
+    expect(ringPx).toBeCloseTo(12 * HEAD_OUTLINE_GAP, 6);
+    expect(ringPx).toBeLessThan(.13 * depth / perPixel / 5);
+    // A head too small to see still gets a ring a few pixels wide.
+    expect(headOutlineRadius(perPixel, depth, fov, height) / perPixel).toBeCloseTo(HEAD_OUTLINE_MIN_PX, 6);
 });
