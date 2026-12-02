@@ -1,3 +1,6 @@
+// First, before anything reads the save: a save imported or reset in Settings
+// is laid down here, so the store loads it (progression/saveFile.js).
+import './progression/applyPendingSave.js'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 // Every game face is self-hosted via Fontsource so it bundles with the app.
@@ -54,6 +57,12 @@ installAppUpdates(registerSW)
 // small local log for the crash screen's "Copy details".
 installErrorCapture()
 installChunkRecovery()
+
+// Ask for persistent storage where the browser grants it without a prompt, so
+// the save is not cleared under storage pressure. Settings → About → Your save
+// can ask outright.
+import { persistSave } from './progression/saveFile.js'
+persistSave()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <AppErrorBoundary>
