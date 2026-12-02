@@ -2,13 +2,12 @@ import { test as base, expect } from '@playwright/test';
 
 export { expect };
 
-// Console errors the game is known to log in a hermetic run. The environment map
-// is fetched from a third-party host (drei's Environment preset); these tests block
-// every non-local host so they never depend on the internet, and the game is
-// built to carry on without reflections when it cannot load (SafeEnvironment).
+// Console errors the game is known to log in a hermetic run. These tests block
+// every non-local host so they never depend on the internet. The environment
+// maps, drei's presets included, are the game's own files now
+// (public/environments/presets/), so a failure to load one is a real failure.
 // Anything else — including a first-party 404 — fails the test.
 const KNOWN_CONSOLE_ERRORS = [
-  /potsdamer_platz/,
   /Failed to load resource: net::ERR_(FAILED|BLOCKED_BY_CLIENT|TUNNEL_CONNECTION_FAILED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED)/
 ];
 

@@ -70,7 +70,7 @@ describe('3D model credits', () => {
 describe('environment map credits', () => {
   const maps = files('environments').filter(f => /\.(hdr|exr)$/i.test(f) && real(f));
 
-  it.each(ENVIRONMENT_CREDITS)('confirms $title is from Poly Haven by its own header', credit => {
+  it.each(ENVIRONMENT_CREDITS.filter(credit => !credit.via))('confirms $title is from Poly Haven by its own header', credit => {
     const fd = openSync(join(PUBLIC, credit.file), 'r');
     const head = Buffer.alloc(2048);
     readSync(fd, head, 0, head.length, 0);
@@ -78,6 +78,19 @@ describe('environment map credits', () => {
     const text = head.toString('latin1');
     expect(text).toContain('Poly Haven');
     expect(text).toContain(credit.slug);
+  });
+
+  // drei's preset copies were re-saved in Photoshop, so their headers no longer
+  // name Poly Haven. Those credits must say where the copy came from, and the
+  // file must still be that slug's map.
+  it.each(ENVIRONMENT_CREDITS.filter(credit => credit.via))('records where $title was copied from', credit => {
+    expect(credit.via).toMatch(/^https:\/\/github\.com\/pmndrs\/drei-assets\/tree\/[0-9a-f]{40}\/hdri$/);
+    expect(credit.file.split('/').pop()).toBe(`${credit.slug}_1k.hdr`);
+    const head = Buffer.alloc(16);
+    const fd = openSync(join(PUBLIC, credit.file), 'r');
+    readSync(fd, head, 0, head.length, 0);
+    closeSync(fd);
+    expect(head.toString('latin1')).toContain('#?RADIANCE');
   });
 
   it('has a verdict for every environment map', () => {

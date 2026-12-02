@@ -1,12 +1,25 @@
 import { useEffect, useState } from 'react';
 import { EquirectangularReflectionMapping, LinearSRGBColorSpace } from 'three';
 import { RGBELoader, EXRLoader } from 'three-stdlib';
-import { presetsObj } from '@react-three/drei/helpers/environment-assets.js';
 
-// Match drei's pinned preset assets, but do not use its suspending loader for
-// optional scenery. A failed useLoader request is rethrown during rendering,
-// which reports a browser error even when a React boundary preserves the cube.
-const PRESET_ROOT = 'https://raw.githack.com/pmndrs/drei-assets/456060a26bbeb8fdf79326f224b6d99b8bcce736/hdri/';
+// drei's suspending loader is not used for optional scenery: a failed
+// useLoader request is rethrown during rendering, which reports a browser error
+// even when a React boundary preserves the cube.
+//
+// The presets are drei's own pinned files (pmndrs/drei-assets@456060a, Poly
+// Haven CC0), shipped in public/environments/presets/ instead of fetched from
+// raw.githack.com on every cold start. The game uses two: city for reflections
+// and the menus, night for the Level 10 cutscene. The other preset names can
+// only come from a theme saved before they were retired, and take the city map
+// rather than reach for a host outside the game's own.
+export const PRESET_FILES = { city: 'potsdamer_platz_1k.hdr', night: 'dikhololo_night_1k.hdr' };
+const PRESET_ROOT = `${import.meta.env?.BASE_URL ?? '/'}environments/presets/`;
+// Absolute, so the loader's Request is valid outside a page too (tests, workers).
+export const presetUrl = preset => {
+  if (!preset) return null;
+  const path = `${PRESET_ROOT}${PRESET_FILES[preset] ?? PRESET_FILES.city}`;
+  try { return new URL(path, globalThis.location?.href).href; } catch { return path; }
+};
 const resources = new Map();
 
 function acquire(url) {
@@ -50,7 +63,7 @@ function release(url, resource) {
 }
 
 export default function useOptionalEnvironment({ preset, files, path = '' } = {}) {
-  const url = files ? `${path}${files}` : presetsObj[preset] ? `${PRESET_ROOT}${presetsObj[preset]}` : null;
+  const url = files ? `${path}${files}` : presetUrl(preset);
   const [loaded, setLoaded] = useState(null);
   useEffect(() => {
     if (!url) return undefined;

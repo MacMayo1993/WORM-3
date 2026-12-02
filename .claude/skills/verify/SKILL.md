@@ -26,8 +26,9 @@ npm run dev                            # Vite on http://localhost:5173/WORM-3/  
   `getByRole('button', { name })` matches the label, not the text:
   "Skip All ▶" is `Skip views`, step-intro skip is `Skip step`.
 - The demo forecast picker's skip is exactly `Skip ▶`.
-- HDR environment (`potsdamer_platz_1k.hdr`) fails to fetch in the sandbox
-  (proxy) — SafeEnvironment falls back; the pageerror is environmental noise.
+- The reflection maps (`public/environments/presets/`, drei's `city` and
+  `night` presets) are served by the game itself; a failure to load one is a
+  real bug, not sandbox noise.
 - Fresh profile: first flip normally triggers the first-flip tutorial;
   suppressed in demo mode (see useCubeState.js).
 

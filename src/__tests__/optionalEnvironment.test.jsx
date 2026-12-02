@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Texture, EquirectangularReflectionMapping, LinearSRGBColorSpace } from 'three';
 import SafeEnvironment from '../3d/SafeEnvironment.jsx';
 import InteractivePhotoBackground from '../3d/InteractivePhotoBackground.jsx';
-import useOptionalEnvironment from '../3d/useOptionalEnvironment.js';
+import useOptionalEnvironment, { presetUrl } from '../3d/useOptionalEnvironment.js';
 
 const mocks = vi.hoisted(() => ({ hdr: vi.fn(), exr: vi.fn(), environment: vi.fn() }));
 vi.mock('three-stdlib', () => ({
@@ -103,4 +103,15 @@ it('contains a failed local EXR and can load a newly selected environment', asyn
   expect(consoleError).not.toHaveBeenCalled();
   expect(errors).not.toHaveBeenCalled();
   expect(rejections).not.toHaveBeenCalled();
+});
+
+it('serves every preset from the game itself, never a third-party host', () => {
+  // drei's presets used to come from raw.githack.com on every cold start.
+  for (const preset of ['city', 'night', 'sunset', 'dawn', 'apartment', 'studio', 'park', 'warehouse', 'lobby', 'forest']) {
+    expect(new URL(presetUrl(preset)).origin).toBe(window.location.origin);
+    expect(presetUrl(preset)).toMatch(/\/environments\/presets\/(potsdamer_platz|dikhololo_night)_1k\.hdr$/);
+  }
+  expect(presetUrl('night')).toMatch(/dikhololo_night_1k\.hdr$/);
+  expect(presetUrl('sunset')).toMatch(/potsdamer_platz_1k\.hdr$/);
+  expect(presetUrl(undefined)).toBeNull();
 });
