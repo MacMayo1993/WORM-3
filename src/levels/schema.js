@@ -140,7 +140,7 @@ export const FEATURE_NAMES = {
   rotations: 'Rotations',
   tunnels: 'Wormhole Tunnels (T)',
   flips: 'Antipodal Flip (Click)',
-  chaos: 'Disparity Mode',
+  chaos: 'Chaos Mode',
   explode: 'Explode View (X)',
   parity: 'Parity Indicators',
   net: 'Net View (N)',

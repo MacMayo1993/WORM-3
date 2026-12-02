@@ -500,10 +500,13 @@ it.each([['air', null], ['fire', 'air']])('labels the touch flight control for A
   useGameStore.setState({ wormElementalTheme: theme, wormElementalPartner: partner });
   renderPhase('crawling');
   const jump = host.querySelector('.worm-jump');
-  expect(jump.textContent).toContain('Hold to fly');
+  // The key's label, not its whole text: the key also carries its keyboard legend.
+  const label = () => jump.querySelector('.worm-control-label').textContent;
+  expect(label()).toContain('Hold to fly');
   expect(jump.getAttribute('aria-label')).toContain('release to land');
   act(() => useGameStore.setState({ wormElementalTheme: null, wormElementalPartner: null }));
-  expect(jump.textContent).toBe('Jump');
+  expect(label()).toBe('Jump');
+  expect(jump.querySelector('.worm-keycap').textContent).toBe('Space');
 });
 
 it('prioritizes the portal instruction over flight and keeps the same jump input', () => {
@@ -511,13 +514,14 @@ it('prioritizes the portal instruction over flight and keeps the same jump input
   useGameStore.setState({ wormElementalTheme: 'air', wormPhase: 'crawling' });
   act(() => root.render(<WormCrawlerHUD phase="crawling" wormAlive onFlippedTile />));
   const jump = host.querySelector('.worm-jump');
-  expect(jump.textContent).toBe('Jump to ride');
+  const label = () => jump.querySelector('.worm-control-label').textContent;
+  expect(label()).toBe('Jump to ride');
   expect(jump.getAttribute('aria-label')).toBe('Jump onto the raised tunnel');
   expect(jump.dataset.state).toBe('portal');
   act(() => jump.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
   expect(turns).toHaveBeenLastCalledWith('jump');
   act(() => useGameStore.setState({ wormJumpRescueActive: true }));
-  expect(jump.textContent).toBe('Jump now');
+  expect(label()).toBe('Jump now');
   expect(jump.dataset.state).toBe('rescue');
   setWormTurnCallback(null);
 });

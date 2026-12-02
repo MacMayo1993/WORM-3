@@ -118,6 +118,13 @@ export default function WormSwipeControls({ onTurn, worm }) {
             if (e.key === 'ArrowRight') { e.preventDefault(); emitDirection('right'); }
             if (e.key === 'ArrowDown') { e.preventDefault(); emitDirection('down'); }
             if (e.key === 'ArrowUp' && wormControlMode === 'oriented') { e.preventDefault(); emitDirection('up'); }
+            // Boost: Shift on any steering, and Up in relative steering, where Up
+            // has no turn to make. The on-screen key is off during a jump rescue
+            // (the prompt wants a jump), so the keys are too.
+            if (e.key === 'Shift' || (e.key === 'ArrowUp' && wormControlMode !== 'oriented')) {
+                e.preventDefault();
+                if (!useGameStore.getState().wormJumpRescueActive) onTurn('boost');
+            }
             if (e.key === ' ') {
                 e.preventDefault();
                 e.stopImmediatePropagation();

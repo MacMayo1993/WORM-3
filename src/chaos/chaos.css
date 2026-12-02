@@ -55,7 +55,7 @@
 .chaos-step-label > span[data-done="true"] { background: color-mix(in srgb, var(--chaos-accent) 8%, transparent); border-color: color-mix(in srgb, var(--chaos-accent) 33%, transparent); color: var(--chaos-accent); }
 .chaos-step-label h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 0; }
 .chaos-step-description { margin: -3px 0 16px; font-size: 12px; line-height: 1.6; color: var(--chaos-muted); }
-.chaos-bet-types { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
+.chaos-bet-types { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .chaos-bet-type { text-align: left; border: 1px solid var(--chaos-line); background: #ffffff03; border-radius: 12px; color: var(--chaos-ink); padding: 14px 12px; }
 .chaos-bet-type-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--chaos-muted); margin-bottom: 18px; }
 .chaos-odds { font: 11px var(--chaos-mono); padding: 4px 6px; border-radius: 4px; background: #ffffff09; }
@@ -125,7 +125,7 @@
   .chaos-hero { padding: 18px 18px 0; }.chaos-hero-content { padding: 24px 0 20px; }.chaos-hero h1 { font-size: clamp(38px, 11vw, 60px); }.chaos-hero h1 span { font-size: 12px; }.chaos-hero p { font-size: 11px; }.chaos-emblem { width: 115px; height: 140px; }.chaos-orbit { inset: 14px 0; }.chaos-orbit-inner { inset: 29px 15px; }.chaos-shards { inset: 42px 25px; gap: 3px; }.chaos-emblem-coord { bottom: 10px; font-size: 7px; }.chaos-emblem-cross { right: 0; bottom: 22px; }.chaos-orbit::after { left: 8px; top: 16px; }
   .chaos-topline > .chaos-kicker { font-size: 8px; letter-spacing: .1em; }.chaos-wallet { gap: 6px; padding: 7px 9px; }.chaos-wallet > span { font-size: 9px; }.chaos-wallet strong { font-size: 13px; }
   .chaos-setup-strip > span { flex-direction: column; gap: 5px; padding: 12px 8px; font-size: 9px; }.chaos-setup-strip strong { font-size: 17px; }
-  .chaos-forecast-body { padding: 0 16px 18px; }.chaos-step { padding: 20px 0; }.chaos-bet-types { grid-template-columns: 1fr 1fr; }.chaos-bet-type { padding: 12px; }.chaos-bet-type-top { margin-bottom: 10px; }.chaos-bet-type > small { font-size: 10px; }
+  .chaos-forecast-body { padding: 0 16px 18px; }.chaos-step { padding: 20px 0; }.chaos-bet-types { grid-template-columns: 1fr 1fr; }.chaos-bet-type:last-child:nth-child(odd) { grid-column: 1 / -1; }.chaos-bet-type { padding: 12px; }.chaos-bet-type-top { margin-bottom: 10px; }.chaos-bet-type > small { font-size: 10px; }
   .chaos-pick-pairs { gap: 6px; }.chaos-pick-pair { padding: 17px 8px 12px; }.chaos-pair-art { height: 58px; }.chaos-pair-art i { width: 30px; height: 34px; border-radius: 6px; }.chaos-pick-pair > strong { font-size: 10px; line-height: 1.5; }.chaos-pick-pair > small { font-size: 9px; }.chaos-selection-mark { font-size: 11px; top: 5px; right: 6px; }
   .chaos-face-picker { grid-template-columns: 1fr 1fr; }.chaos-payoff { padding: 14px 12px; gap: 12px; }.chaos-payoff strong { font-size: 26px; }.chaos-payoff .chaos-kicker { font-size: 8px; }
   .chaos-forecast-footer { padding: 12px 16px 6px; }.chaos-forecast-buttons { gap: 8px; }.chaos-button { padding: 12px 8px; font-size: 11px !important; }.chaos-button-primary span { font-size: 16px; }.chaos-back { margin-top: 3px; }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BET_TYPES,
+  OFFERED_BET_TYPES,
   FACE_INFO,
   ANTIPODAL_PAIRS,
   streakMultiplier,
@@ -247,6 +248,12 @@ describe('BET_TYPES odds', () => {
   // the same or one bet strictly dominates the other.
   it('SURVIVOR and PAIR (the same 1-in-3 event) pay the same', () => {
     expect(BET_TYPES.SURVIVOR.odds).toBe(BET_TYPES.PAIR.odds);
+  });
+
+  it('offers only distinct events: Last Color was Color Pair under another name', () => {
+    expect(OFFERED_BET_TYPES.map(bet => bet.id)).toEqual(['PAIR', 'FIRST_OUT', 'SPEED']);
+    // A Last Color bet placed before it was retired still resolves.
+    expect(BET_TYPES.SURVIVOR).toBeDefined();
   });
 
   it('FIRST_OUT (1-in-6) pays exactly double the 1-in-3 bets', () => {

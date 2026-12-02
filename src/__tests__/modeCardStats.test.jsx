@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('troika-three-text', () => ({ preloadFont: () => {} }));
 vi.mock('@fontsource/bungee/files/bungee-latin-400-normal.woff', () => ({ default: '' }));
 
+import { readFileSync } from 'node:fs';
 import { modeStatItems, chipsFor } from '../components/menus/MainMenu.jsx';
 
 const MODE = (id, chips = ['A', 'B']) => ({ id, chips });
@@ -20,6 +21,14 @@ const CTX = (over = {}) => ({
 });
 
 describe('chipsFor', () => {
+  it('advertises only the Chaos sizes the launcher plays', () => {
+    // The chip once said 10×10 while every round was clamped to MAX_CHAOS_SIZE (5×5).
+    const source = readFileSync('src/components/menus/MainMenu.jsx', 'utf8');
+    const chaos = source.match(/id: 'chaos'[\s\S]*?chips: \[([^\]]*)\]/)[1];
+    expect(chaos).toContain('${MAX_CHAOS_SIZE}×${MAX_CHAOS_SIZE}');
+    expect(chaos).not.toMatch(/10×10/);
+  });
+
   it('keeps Teach chips independent of old campaign completion', () => {
     // Old campaign data must not overwrite the teaching method label.
     const chips = chipsFor(MODE('cube', ['3×3', 'Step by step']), CTX({ story: { completed: 3, total: 12, stars: 7 } }));

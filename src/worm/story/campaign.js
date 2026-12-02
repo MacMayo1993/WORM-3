@@ -52,7 +52,7 @@ export const STORY_LEVEL_DATA = [
     // Its tip and Mobi's lines name these elements, so this level keeps them.
     elementTypes: ['water', 'fire', 'grass'],
     mechanics: { uniqueElements: 3 },
-    tip: 'Collect Water, Fire and Earth once each. Earth is the green mountain orb: land to grow a spring pad, then jump from it for a bigger leap.',
+    tip: 'Earth is the green mountain orb: land to grow a spring pad, then jump from it for a bigger leap.',
     reward: ['scheme_aurora', 'scheme_cosmic'], rewardLabel: 'Choose a palette', fallback: 150 },
   { id: 9, cubeSize: 6, title: 'Under Siege', subtitle: 'War leftovers in the hold.',
     kind: 'mastery', target: 4, orbs: 28, speed: 2.25, rotateEvery: 14, par: 290, limit: 505,
@@ -72,7 +72,7 @@ export const STORY_LEVEL_DATA = [
   { id: 13, cubeSize: 4, title: 'Earth Underfoot', subtitle: 'Turn a landing into a launch.',
     kind: 'jump', target: 3, orbs: 16, speed: 1.8, par: 155, limit: 275,
     elementTypes: ['grass'], mechanics: { earthSprings: 1 },
-    tip: 'Collect Earth, jump and land to plant a pad. Jump from that pad and land safely to complete the Earth spring jump. Clear your body on three jumps too.',
+    tip: 'Collect Earth, jump and land to plant a pad. Jump from that pad and land safely to complete the Earth spring jump.',
     reward: ['hat_beanie', 'hat_flower'], rewardLabel: 'Choose a hat', fallback: 120 },
   { id: 14, cubeSize: 3, title: 'Glass Carousel', subtitle: 'Gears that think it’s wartime.',
     kind: 'rotation', target: 5, orbs: 16, orbsPerFace: 3, speed: 1.45, rotateEvery: 16, par: 155, limit: 275, points: 30 },

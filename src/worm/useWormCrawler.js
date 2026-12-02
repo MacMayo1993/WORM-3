@@ -778,8 +778,11 @@ export function useWormCrawler(size, cubies) {
                 else if (metrics.elapsed >= story.limit) killWormSim(sim, ctxRef.current, { reason: 'story-timeout', levelId: story.id });
             }
         }
-        // Publish the wormhole countdown through the plain bridge (pause menu snapshot).
+        // Publish the wormhole countdown and the run's clock through the plain bridge
+        // (pause menu snapshot). The store's wormTimeAlive is written only at death
+        // and at a win, so the pause card read 0:00 for the whole run from it.
         wormClock.countdown = sim.wormholeCountdown;
+        wormClock.timeAlive = sim.timeAlive;
         wormBuffs.jumpRescueT = sim.jumpRescueT;
         // Mirror the authoritative buff clocks for the HUD. Plain field writes, so a
         // per-frame refresh costs nothing and freezes whenever the sim does.
@@ -930,6 +933,7 @@ export function useWormCrawler(size, cubies) {
             ...storyStart,
         });
         wormClock.countdown = wormholeInterval;
+        wormClock.timeAlive = 0;
     }, [size, wormRunId, wormOrbCount, wormholeInterval]);
 
     useEffect(() => () => {

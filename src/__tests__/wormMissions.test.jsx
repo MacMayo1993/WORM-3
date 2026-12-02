@@ -189,6 +189,14 @@ describe('achievement UI', () => {
     expect(host.textContent).toContain('Start a run for new goals.');
     expect(host.querySelector('ol')).toBeNull();
   });
+  it('shows no challenges card in Story or Portal Combat, which are never dealt challenges', () => {
+    start();
+    act(() => { set({ wormMission: null, wormRunAchievements: [], wormStoryLevel: 1 }); root.render(<WormMissionCard summary />); });
+    expect(host.textContent).toBe('');
+    act(() => set({ wormStoryLevel: null, wormCombatMode: true }));
+    expect(host.textContent).toBe('');
+    act(() => set({ wormCombatMode: false }));
+  });
   it('hides live achievements on pause, death and victory, and every achievement surface in the demo', () => {
     start(); act(() => root.render(<WormMissionCard />)); expect(host.textContent).toContain(state().wormMission.title);
     act(() => set({ wormPauseMenuOpen: true })); expect(host.textContent).toBe('');

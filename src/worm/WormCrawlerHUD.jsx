@@ -1075,6 +1075,7 @@ export function MobiFirstPad() {
 
 function BoostButton({ wormAlive }) {
     const boostState = useGameStore(s => s.wormBoostState ?? 'ready');
+    const wormControlMode = useGameStore(s => s.wormControlMode);
     const [fillPct, setFillPct] = useState(100);
     const [fireReady, setFireReady] = useState(false);
     useEffect(() => {
@@ -1110,12 +1111,15 @@ function BoostButton({ wormAlive }) {
             data-state={fireReady ? 'fire' : boostState}
             aria-label="Boost"
             aria-disabled={!wormAlive || (boostState !== 'ready' && !fireReady)}
-            title={fireReady ? 'Flame dash ready' : boostState === 'cooldown' ? 'Boost recharging' : 'Boost'}
+            title={fireReady ? 'Flame dash ready · Keyboard: Shift' : boostState === 'cooldown' ? 'Boost recharging' : 'Boost · Keyboard: Shift'}
+            aria-keyshortcuts={wormControlMode === 'oriented' ? 'Shift' : 'Shift ArrowUp'}
         >
             {boostState === 'cooldown' && (
                 <div style={{ ...BOOST_FILL_STYLE, height: `${fillPct}%`, background: 'rgba(255,252,241,0.12)' }} />
             )}
             <span style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}><BoltIcon size={20} /><span className="worm-control-caption">{fireReady ? 'Flame dash' : 'Boost'}</span></span>
+            {/* The Boost key is too narrow for the word beside its bolt: the Shift glyph. */}
+            <kbd className="worm-keyboard-hint worm-keycap worm-keycap--glyph" aria-hidden="true">⇧</kbd>
         </button>
     );
 }
@@ -1220,6 +1224,8 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
     // mount-time snapshot is exact for as long as this menu is visible. Keeping it out
     // of the store removes a 10 Hz set() whose only effect was selector churn app-wide.
     const wormholeCountdown = wormClock.countdown;
+    // The run's clock, from the same bridge: the store only records it at the end.
+    const timeAlive = Math.max(wormTimeAlive || 0, Math.floor(wormClock.timeAlive || 0));
 
     return (
         // Not fixed: the pause menu lives inside the HUD's stacking context and must
@@ -1238,7 +1244,7 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
                     </div>
 
                     <StatTiles columns={4} stats={[
-                        ['Time', formatTime(wormTimeAlive)],
+                        ['Time', formatTime(timeAlive)],
                         ['Healed', wormHealedCount],
                         ['Orbs', wormSessionOrbs],
                         storyId ? [`Ch ${storyChapterId(storyId)}`, `${storyChapterIndex(storyId)}/${STORY_CHAPTER_SIZE}`] : ['Burrow', wormGamePhase === 'finalHealing' ? 'Final' : `${wormholeCountdown.toFixed(1)}s`],
@@ -1715,11 +1721,13 @@ export default function WormCrawlerHUD({ phase, onFlippedTile, cubeSize: _cubeSi
                                     className={`worm-hud-key worm-control worm-action worm-jump${jumpRescue ? ' worm-jump-rescue' : isPortalReady ? ' worm-jump-ready' : ''}`}
                                     data-state={jumpRescue ? 'rescue' : isPortalReady ? 'portal' : airActive ? 'air' : undefined}
                                     aria-label={pitRescue ? 'Jump now to clear the pit' : cautionRescue ? 'Jump now to clear the caution tape' : jumpRescue ? 'Jump now to clear your body' : isPortalReady ? "Jump onto the raised tunnel" : airActive ? 'Hold Jump to fly; release to land' : "Jump over body or vault an edge"}
-                                    title={jumpRescue ? undefined : isPortalReady ? 'Jump into the raised portal to ride the tunnel.' : airActive ? 'Hold Jump or Space to fly. Release to land.' : undefined}
+                                    title={jumpRescue ? undefined : isPortalReady ? 'Jump into the raised portal to ride the tunnel. Keyboard: Space' : airActive ? 'Hold Jump or Space to fly. Release to land.' : 'Jump · Keyboard: Space'}
+                                    aria-keyshortcuts="Space"
                                     disabled={!controlsEnabled}
                                 >
                                     <JumpIcon size={19} />
                                     <span className="worm-control-label">{jumpRescue ? 'Jump now' : isPortalReady ? <>Jump <small>to ride</small></> : airActive ? <>Hold <small>to fly</small></> : 'Jump'}</span>
+                                    <kbd className="worm-keyboard-hint worm-keycap" aria-hidden="true">Space</kbd>
                                 </button>
                             </div>
                             <BoostButton wormAlive={controlsEnabled && !jumpRescue} />

@@ -39,6 +39,7 @@ import MenuFlipWave from './MenuFlipWave.jsx';
 import MenuTileOverlay from './MenuTileOverlay.jsx';
 import { ANTIPODAL_COLOR, DIR_TO_COLOR, RUBIKS_CLASSIC, RUBIKS_FACE_COLORS, readableInk } from '../../utils/constants.js';
 import { UI_FONT, Z } from '../../utils/uiTheme.js';
+import { MAX_CHAOS_SIZE } from '../../utils/chaosSetup.js';
 import { useGameStore } from '../../hooks/useGameStore.js';
 import ParityWallet from '../overlays/ParityWallet.jsx';
 import { isModeUnlocked, modeLockText, levelsUntilModeUnlock, modeUnlockLevels } from '../../progression/modeUnlocks.js';
@@ -1189,7 +1190,8 @@ const CAROUSEL_MODES = [
   {
     id: 'chaos', label: 'CHAOS', face: 'NZ',
     how: 'Back the pair that outlasts the rest to win Parity Points.',
-    chips: ['2×2 – 10×10', 'Wager'],
+    // The launcher clamps every round to MAX_CHAOS_SIZE; the chip must say so.
+    chips: [`2×2 – ${MAX_CHAOS_SIZE}×${MAX_CHAOS_SIZE}`, 'Wager'],
     cta: 'PLAY',
   },
   {

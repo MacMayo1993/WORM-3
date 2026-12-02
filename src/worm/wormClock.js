@@ -11,4 +11,5 @@
 // field write costs nothing and the pause menu reads a mount-time snapshot.
 export const wormClock = {
   countdown: 0, // seconds until the next wormhole pair spawns (0 while spawns are off)
+  timeAlive: 0, // seconds the current run has been alive (the sim's own clock)
 };

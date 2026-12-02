@@ -58,6 +58,10 @@ export function bettingPalette(settings = {}) {
 // picking a face (SURVIVOR) and picking its pair (PAIR) are the same 1-in-3
 // event — both pay 2.7× (fair odds 3×, ~10% house edge). FIRST_OUT is 1-in-6
 // (fair 6×) and pays 5.4×. The streak bonus (up to +50%) is the player's edge.
+//
+// Because SURVIVOR was PAIR under another name, it is no longer offered
+// (`offered: false`, see OFFERED_BET_TYPES); it stays defined so a bet placed
+// before it was retired still resolves and pays.
 export const BET_TYPES = {
   SURVIVOR: {
     id: 'SURVIVOR',
@@ -66,6 +70,7 @@ export const BET_TYPES = {
     desc: 'Pick a face color in the final winning pair.',
     odds: 2.7,
     icon: 'S',
+    offered: false,
   },
   PAIR: {
     id: 'PAIR',
@@ -92,6 +97,9 @@ export const BET_TYPES = {
     icon: 'Z',
   },
 };
+
+/** The bets the forecast screen offers, in display order. */
+export const OFFERED_BET_TYPES = Object.values(BET_TYPES).filter(bet => bet.offered !== false);
 
 // ── SPEED benchmark ───────────────────────────────────────────────────────────
 // Median round durations (first→last death, seconds) measured with

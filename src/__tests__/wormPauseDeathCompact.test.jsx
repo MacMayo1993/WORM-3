@@ -5,6 +5,7 @@ import WormCrawlerHUD from '../worm/WormCrawlerHUD.jsx';
 import DeathScreen from '../worm/DeathScreens.jsx';
 import { useGameStore } from '../hooks/useGameStore.js';
 import { wormBuffs } from '../worm/wormBuffs.js';
+import { wormClock } from '../worm/wormClock.js';
 
 vi.mock('../utils/feel.js', async (original) => ({ ...(await original()), feel: vi.fn(), resumeFeel: vi.fn() }));
 
@@ -81,6 +82,16 @@ it('keeps the pause card to Resume, four keys, one row of numbers and the object
   // The run's settings are a page away, not on the main card.
   expect(card.querySelector('.worm-quest-setting')).toBeNull();
   expect(card.textContent).not.toContain('Relative turns');
+});
+
+it('shows the run clock on the pause card, not the end-of-run 0:00', () => {
+  // The store's wormTimeAlive is written only when a run ends; mid-run it is 0.
+  useGameStore.setState({ wormTimeAlive: 0 });
+  wormClock.timeAlive = 83.6;
+  act(() => root.render(<WormCrawlerHUD phase="crawling" wormAlive onRetry={() => {}} onHome={() => {}} onSettings={() => {}} />));
+  act(() => host.querySelector('[aria-label="Pause"]').click());
+  expect(host.querySelector('.worm-pause-card').textContent).toContain('1:23');
+  wormClock.timeAlive = 0;
 });
 
 it('opens Settings as a page of the card, and Escape steps back before it resumes', () => {

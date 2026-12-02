@@ -882,7 +882,7 @@ export default function WORM3() {
     }
     // Cube is solved while MOBI intro plays; scramble fires when player taps through.
     useGameStore.setState({ flipFreeplay: true });
-    launchWithMobi(MOBI_LINES_FREEPLAY, 'FREEPLAY', () => { animatedShuffle(); });
+    launchWithMobi(MOBI_LINES_FREEPLAY, 'FLIP CUBE', () => { animatedShuffle(); });
   }, [settings, setSettings, animatedShuffle, size, changeSize, launchWithMobi]);
 
   const handleWizardCancel = useCallback(() => {
