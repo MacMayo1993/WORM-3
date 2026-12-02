@@ -327,7 +327,7 @@ export function useDisparityGame({
       useGameStore.getState().setRotatedCubies(makeCubies(useGameStore.getState().size));
     }
     useGameStore.getState().resetGame();
-    launchWithMobi(mobiLines, 'DISPARITY MODE', () => {
+    launchWithMobi(mobiLines, 'CHAOS MODE', () => {
       vibrate([50, 30, 100]);
       startDisparityGame(pendingWizardSettingsRef.current, { pickIgnition: true });
     });
