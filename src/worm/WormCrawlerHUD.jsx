@@ -46,6 +46,7 @@ import { getFusion, fusionRecipeLabel, ORDERED_FUSIONS } from './healerWorm/elem
 import { IGNITIONS } from './healerWorm/fusionIgnition.js';
 import FusionSigilIcon from './FusionSigilIcon.jsx';
 import { wormClock } from './wormClock.js';
+import { COACH_STEPS, coachStepFor, coachText } from './controlsCoach.js';
 import { feel, resumeFeel } from '../utils/feel.js';
 import { BOOST_COOLDOWN, WORM_SPEED_OPTIONS } from './healerWorm/constants.js';
 import { isMobile, prefersReducedMotion } from '../utils/device.js';
@@ -1039,6 +1040,10 @@ function SpecialNotice({ suppressed = false }) {
     );
 }
 
+// The speaker's name never breaks: the notice style lets long words wrap
+// anywhere, which split MOBI into MO/BI on a phone.
+const MOBI_TAG_STYLE = { whiteSpace: 'nowrap', flexShrink: 0 };
+
 // Mobi speaks up the first time something new happens in play (the Rumbler's
 // first crest, Rumbler.jsx): one short line, then gone. It never blocks the run.
 const MOBI_LINE_MS = 4200;
@@ -1056,8 +1061,39 @@ function MobiLineNotice() {
     return (
         <div key={shown.seq} className="worm-mobi-line" role="status" aria-live="polite"
             style={{ ...SPECIAL_NOTICE_STYLE, color: GAME_HUD.text, letterSpacing: 0.2 }}>
-            <strong>MOBI</strong>
+            <strong style={MOBI_TAG_STYLE}>MOBI</strong>
             <span style={{ fontWeight: 700 }}>{shown.text}</span>
+        </div>
+    );
+}
+
+// The first-run controls coach (controlsCoach.js): Mobi says how to turn, then
+// how to jump, one step at a time, each until its key is pressed. It waits a
+// beat after GO and hides while paused, so it never sits over the arrival.
+const COACH_DELAY_MS = 1500;
+const COACH_STYLE = { ...SPECIAL_NOTICE_STYLE, color: GAME_HUD.text, letterSpacing: 0.2, fontSize: 13, padding: '8px 14px', maxWidth: 420 };
+
+function ControlsCoach() {
+    const stepId = useGameStore(s => coachStepFor(s)?.id ?? null);
+    const live = useGameStore(s => s.wormAlive && !s.wormPaused && !s.wormPauseMenuOpen && s.wormPhase === 'crawling'
+        && (s.wormGamePhase === 'active' || s.wormGamePhase === 'finalHealing') && (!s.wormStoryLevel || s.wormStoryStarted));
+    const fixed = useGameStore(s => s.wormControlMode === 'oriented');
+    const [shown, setShown] = useState(null);
+    useEffect(() => {
+        // A step leaves the moment its key is pressed; the next follows a beat later.
+        setShown(null);
+        if (!stepId || !live) return undefined;
+        const timer = setTimeout(() => setShown(stepId), COACH_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [stepId, live]);
+    // The keys a player has are the screen's: a coarse pointer gets the on-screen keys' words.
+    const touch = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches, []);
+    const step = COACH_STEPS.find(candidate => candidate.id === shown);
+    if (!step) return null;
+    return (
+        <div key={step.id} className="worm-mobi-line worm-coach" data-step={step.id} role="status" aria-live="polite" style={COACH_STYLE}>
+            <strong style={MOBI_TAG_STYLE}>MOBI</strong>
+            <span style={{ fontWeight: 700 }}>{coachText(step, { touch, fixed })}</span>
         </div>
     );
 }
@@ -1450,6 +1486,7 @@ function HudContext({ surface, demo, onInspect, onPowerInspect }) {
         {/* Keep the notice clock mounted while hidden so old spawns cannot replay. */}
         <SpecialNotice suppressed={hasTunnel || hasBuff || !surface} />
         <MobiLineNotice />
+        {!demo && <ControlsCoach />}
         {!demo && <MobiFirstPad />}
         <FusionDiscoveryNotice />
         {!demo && <ChallengeToast />}

@@ -81,6 +81,7 @@ import {
 } from './healerWorm/wormSim.js';
 import { getOrbColor, parseTileKey, _parseTile } from './wormHelpers.js';
 import { wormClock } from './wormClock.js';
+import { coachStepDoneBy } from './controlsCoach.js';
 import { wormBuffs, resetWormBuffs } from './wormBuffs.js';
 import { resetWormSegments } from './wormSegments.js';
 import { ttAt } from './circularBuffers.js';
@@ -837,6 +838,10 @@ export function useWormCrawler(size, cubies) {
         // Watch-only lessons use the real simulation while withholding player
         // movement. Pause and lesson Replay/Next remain available in the HUD.
         if (wormDemoActive(state) && !state.demoWormFinished && wormDemoLesson(state).preview) return;
+        // The first-run coach's step ends on its key, whatever the sim makes of it
+        // (a jump that answers a rescue prompt counts).
+        const learned = coachStepDoneBy(state, dir);
+        if (learned) state.learnControl(learned.id);
         if (sim.jumpRescueT > 0) { queueTurnSim(sim, dir); return; }
         if (dir === 'fire' || dir === 'fire-start') {
             if (c?.started && (!c.ambient || c.encounter) && !c.won && sim.alive && !state.wormPaused && !c.held && sim.phase === 'crawling') { c.fireRequested = true; if (dir === 'fire-start') c.fireHeld = true; }
