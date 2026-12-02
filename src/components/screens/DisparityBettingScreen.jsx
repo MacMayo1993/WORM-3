@@ -5,7 +5,7 @@ import { MODE_THEMES } from '../../utils/modeThemes.js';
 import React, { useState, useMemo, useRef } from 'react';
 import { useDialogBehavior } from '../ui/Panel.jsx';
 import { useGameStore } from '../../hooks/useGameStore.js';
-import { BET_TYPES, bettingPalette, calcPayout, streakMultiplier, formatSpeedThreshold } from '../../utils/disparityBetting.js';
+import { BET_TYPES, OFFERED_BET_TYPES, bettingPalette, calcPayout, streakMultiplier, formatSpeedThreshold } from '../../utils/disparityBetting.js';
 import { BET_MIN, BET_MAX } from '../../utils/economyConstants.js';
 import { Z } from '../../utils/uiTheme.js';
 import { ChaosGlyph, ChaosEmblem } from '../../chaos/ChaosArt.jsx';
@@ -88,7 +88,7 @@ const DisparityBettingScreen = ({ onBetPlaced, onSkip, speedThresholdSec = null,
           <div className="chaos-forecast-body">
             <section className="chaos-step">
               <StepLabel n={1} done={!!selectedType} label="Prediction" />
-              <div className="chaos-bet-types">{Object.values(BET_TYPES).map(bt =>
+              <div className="chaos-bet-types">{OFFERED_BET_TYPES.map(bt =>
                 <button key={bt.id} className="chaos-bet-type" aria-pressed={selectedType === bt.id} onClick={() => handleSelectType(bt.id)}>
                   <span className="chaos-bet-type-top"><ChaosGlyph kind={bt.id} /><span className="chaos-odds">{bt.odds}×</span></span>
                   <strong>{bt.label}</strong><small>{bt.tagline}</small>

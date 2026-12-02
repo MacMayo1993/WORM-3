@@ -130,7 +130,7 @@ it('uses the chosen palette for picks and preserves pair identity when placing a
 it('updates single-color picks when the setup palette changes', () => {
   const renderPalette = settings => act(() => root.render(<DisparityBettingScreen settings={settings} onBetPlaced={vi.fn()} onSkip={vi.fn()} />));
   renderPalette({ colorScheme: 'neon' });
-  click('Last Color');
+  click('First Fall');
   const custom = { colorScheme: 'custom', customColors: { 1: '#123456', 4: '#ff55cc' } };
   renderPalette(custom);
   const { faces } = bettingPalette(custom);
