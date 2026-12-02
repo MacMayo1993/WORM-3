@@ -16,21 +16,21 @@ export const BACKGROUNDS = [
     // { id: 'park', label: 'Park', file: null },
 
     // Custom file-based environments
-    { id: 'cave', label: 'Cave', file: 'cave.exr', thumbnail: 'thumbnails/cave.png' },
-    { id: 'cobblestone', label: 'Cobblestone Street', file: 'cobblestone.exr', thumbnail: 'thumbnails/cobblestone.png' },
-    { id: 'desert', label: 'Desert', file: 'desert.exr', thumbnail: 'thumbnails/desert.png' },
-    { id: 'fireplace', label: 'Fireplace', file: 'fireplace.exr', thumbnail: 'thumbnails/fireplace.png' },
-    { id: 'forest', label: 'Forest', file: 'forest.exr', thumbnail: 'thumbnails/forest.png' },
-    { id: 'lounge', label: 'Lounge', file: 'lounge.exr', thumbnail: 'thumbnails/lounge.png' },
-    { id: 'paris', label: 'Paris', file: 'paris.exr', thumbnail: 'thumbnails/paris.png' },
+    { id: 'cave', label: 'Cave', file: 'cave.exr', thumbnail: 'thumbnails/cave.webp' },
+    { id: 'cobblestone', label: 'Cobblestone Street', file: 'cobblestone.exr', thumbnail: 'thumbnails/cobblestone.webp' },
+    { id: 'desert', label: 'Desert', file: 'desert.exr', thumbnail: 'thumbnails/desert.webp' },
+    { id: 'fireplace', label: 'Fireplace', file: 'fireplace.exr', thumbnail: 'thumbnails/fireplace.webp' },
+    { id: 'forest', label: 'Forest', file: 'forest.exr', thumbnail: 'thumbnails/forest.webp' },
+    { id: 'lounge', label: 'Lounge', file: 'lounge.exr', thumbnail: 'thumbnails/lounge.webp' },
+    { id: 'paris', label: 'Paris', file: 'paris.exr', thumbnail: 'thumbnails/paris.webp' },
 
-    { id: 'shanghai', label: 'Shanghai', file: 'shanghai.exr', thumbnail: 'thumbnails/Shanghai.png' },
-    { id: 'snow', label: 'Snow Field', file: 'snow.exr', thumbnail: 'thumbnails/Snow Field.png' },
-    { id: 'stadium', label: 'Stadium', file: 'stadium.exr', thumbnail: 'thumbnails/stadium.png' },
+    { id: 'shanghai', label: 'Shanghai', file: 'shanghai.exr', thumbnail: 'thumbnails/Shanghai.webp' },
+    { id: 'snow', label: 'Snow Field', file: 'snow.exr', thumbnail: 'thumbnails/Snow Field.webp' },
+    { id: 'stadium', label: 'Stadium', file: 'stadium.exr', thumbnail: 'thumbnails/stadium.webp' },
     { id: 'blackhole', label: 'Black Hole' },
     { id: 'nebula', label: 'Nebula' },
     { id: 'projectiscope', label: 'Projectiscope · Create your own' },
-    { id: 'umbrella', label: 'Umbrella', file: 'umbrella.exr', thumbnail: 'thumbnails/umbrella.png' },
+    { id: 'umbrella', label: 'Umbrella', file: 'umbrella.exr', thumbnail: 'thumbnails/umbrella.webp' },
 
     // Solid colors/simple themes removed
     // { id: 'dark', label: 'Dark', file: null },
