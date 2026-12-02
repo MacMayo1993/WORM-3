@@ -92,3 +92,23 @@ it('leaves touch gestures on camera buttons to the UI without taking cube swipes
   touch('touchstart', [finger()]); touch('touchend', [], [finger(50)]);
   expect(turn).toHaveBeenCalledWith('right');
 });
+it('boosts on Shift in any steering and on Up in relative steering, but not during a jump rescue', () => {
+  const key = value => act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true })));
+  turn.mockClear();
+  key('Shift');
+  expect(turn).toHaveBeenLastCalledWith('boost');
+  key('ArrowUp');
+  expect(turn).toHaveBeenCalledTimes(2);
+  expect(turn).toHaveBeenLastCalledWith('boost');
+  act(() => useGameStore.setState({ wormJumpRescueActive: true }));
+  turn.mockClear();
+  key('Shift');
+  expect(turn).not.toHaveBeenCalled();
+  act(() => useGameStore.setState({ wormJumpRescueActive: false, wormControlMode: 'oriented' }));
+  act(() => root.render(<><CaptureController /><WormSwipeControls onTurn={turn} worm={{ pos: { current: {} } }} /></>));
+  turn.mockClear();
+  key('ArrowUp');
+  expect(turn).not.toHaveBeenCalledWith('boost');
+  key('Shift');
+  expect(turn).toHaveBeenLastCalledWith('boost');
+});
