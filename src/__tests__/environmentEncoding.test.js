@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import process from 'node:process';
 import { BACKGROUNDS } from '../utils/backgrounds.js';
 
 // The panoramas are the biggest thing a player downloads: Story 1-1's alone was
