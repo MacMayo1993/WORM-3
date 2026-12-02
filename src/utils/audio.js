@@ -20,9 +20,19 @@ export const setHapticsAllowed = allowed => { _hapticsAllowed = !!allowed; };
 const isCancel = ms => ms === 0 || (Array.isArray(ms) && ms.length === 0);
 
 /** A single haptic tap, or a [buzz, gap, buzz…] pattern. No-op where unsupported or switched off. */
+// Chrome blocks navigator.vibrate until the page has had a tap or key press and
+// logs an intervention for every blocked call (the intro and menus buzz on their
+// own). userActivation.hasBeenActive says whether that has happened; a browser
+// without it is left to decide for itself.
+const pageActivated = () => {
+  const activation = typeof navigator !== 'undefined' ? navigator.userActivation : undefined;
+  return !activation || activation.hasBeenActive;
+};
+
 export const vibrate = (ms = 18) => {
   // A cancel always goes through, so switching haptics off can stop a buzz in flight.
   if (!_hapticsAllowed && !isCancel(ms)) return;
+  if (!pageActivated()) return;
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
     try {
       navigator.vibrate(ms);

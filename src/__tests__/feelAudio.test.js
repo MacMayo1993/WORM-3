@@ -128,6 +128,15 @@ describe('audio and motor lifecycle', () => {
     vibrate(0); expect(navigator.vibrate).toHaveBeenLastCalledWith(0);
     setFeelEnabled({ haptics: true }); vibrate(8); expect(navigator.vibrate).toHaveBeenLastCalledWith(8);
   });
+  it('stays silent until the page has had a tap or key, which Chrome requires', () => {
+    navigator.userActivation = { hasBeenActive: false };
+    navigator.vibrate.mockClear();
+    vibrate(14); vibrate(0);
+    expect(navigator.vibrate).not.toHaveBeenCalled();
+    navigator.userActivation.hasBeenActive = true;
+    vibrate(14); expect(navigator.vibrate).toHaveBeenLastCalledWith(14);
+    delete navigator.userActivation;
+  });
   it('keeps a quiet UI tap from truncating a stronger impact', () => {
     createWormFeedback().emit('heal');
     const count = navigator.vibrate.mock.calls.length;
