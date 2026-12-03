@@ -1148,7 +1148,7 @@ export const RotatingBlackCube = ({ onCubeClick, onFlip }) => {
 // yellow NY). Swiping the carousel rotates the live 3D menu cube to present
 // that mode's face; PLAY dives through the face into the mode.
 /**
- * Each mode owns a cube face, and its carousel colour is simply that face's
+ * Each mode owns a cube face, and its plate colour is simply that face's
  * sticker colour — no longer a hand-picked hex per mode.
  *
  * The hand-picked set had drifted off the cube it is meant to represent: STORE
@@ -1431,11 +1431,12 @@ export const ModeCarousel = ({ onBack, onCubeSelect, onWormSelect, onChaos, onFr
   };
 
   const locked = !unlocked(mode.id);
-  // The paper behind the cube takes on the presented mode (its colour, its
-  // doodles, a padlock stamp while it is locked).
+  // Only the paper tint comes from the opposite face. Keep the selected
+  // face's doodles and lock stamp, as well as its plate and control colours.
   useEffect(() => {
-    setCarouselTheme({ face: mode.face, color: mode.tileColor, locked });
-  }, [mode.face, mode.tileColor, locked]);
+    const oppositeId = ANTIPODAL_COLOR[DIR_TO_COLOR[mode.face]];
+    setCarouselTheme({ face: mode.face, color: RUBIKS_FACE_COLORS[oppositeId], locked });
+  }, [mode.face, locked]);
   useEffect(() => () => setCarouselTheme(null), []);
   const actionLabel = locked ? modeLockText(mode.id, playerProgress)
     : mode.id === 'cube' ? 'Learn to solve' : mode.id === 'store' ? 'Open store' : `Play ${mode.label}`;
