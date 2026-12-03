@@ -8,17 +8,22 @@ import { wormMenuFeedback } from './wormMenuFeedback.js';
 import '../ui/pieceKey.css';
 import '../ui/pathSelect.css';
 
-// Flip Cube's two paths, each a piece of the cube in its mode's face colour.
+// Flip Cube's paths, each a piece of the cube in its mode's face colour. The
+// puzzle packs (the four campaigns and the Daily Descent) were reachable only
+// from inside Teach; they sit here, with the other puzzles, when the screen is
+// given somewhere to open them.
 const PATHS = [
-  { id: 'levels', label: 'Levels', note: 'Ten flip puzzles', meta: 'Turns are free', color: MODE_THEMES.cube.accent },
-  { id: 'freeplay', label: 'Free Play', note: 'Solve all six faces', meta: 'Flip, twist, restore', color: MODE_THEMES.cube.accent, glint: true },
-  { id: 'chaos', label: 'Chaos', note: 'Bet on the surviving color pair', meta: 'Place your bet, ride the storm', color: MODE_THEMES.chaos.accent }
+  { id: 'levels', label: 'Levels', note: 'Ten flip puzzles', meta: 'Turns are free', color: MODE_THEMES.cube.accent, art: 'freeplay' },
+  { id: 'freeplay', label: 'Free Play', note: 'Solve all six faces', meta: 'Flip, twist, restore', color: MODE_THEMES.cube.accent, glint: true, art: 'freeplay' },
+  { id: 'chaos', label: 'Chaos', note: 'Bet on the surviving color pair', meta: 'Place your bet, ride the storm', color: MODE_THEMES.chaos.accent, art: 'chaos' },
+  { id: 'packs', label: 'Puzzle packs', note: 'Four campaigns and a daily puzzle', meta: 'Daily Descent · new every day', color: MODE_THEMES.teach.accent, ink: MODE_THEMES.teach.ink, art: 'cube' }
 ];
 
-export default function CubeModeSelectScreen({ onRubiks, onDisparity, onLevels, onBack }) {
+export default function CubeModeSelectScreen({ onRubiks, onDisparity, onLevels, onPacks, onBack }) {
   const ref = useRef(null);
   const onKeyDown = useDialogBehavior(ref, onBack);
-  const actions = { levels: onLevels, freeplay: onRubiks, chaos: onDisparity };
+  const actions = { levels: onLevels, freeplay: onRubiks, chaos: onDisparity, packs: onPacks };
+  const paths = PATHS.filter(path => actions[path.id]);
   return <div ref={ref} onKeyDown={onKeyDown} tabIndex={-1} className="path-select" role="dialog" aria-modal="true"
     aria-labelledby="cube-mode-title" style={{ fontFamily: UI_FONT, zIndex: Z.FULLSCREEN }}>
     <div className="path-select-page">
@@ -28,12 +33,12 @@ export default function CubeModeSelectScreen({ onRubiks, onDisparity, onLevels, 
         <span className="path-select-spacer" aria-hidden="true" />
       </header>
       <h1 id="cube-mode-title" className="path-select-title">Solve or survive?</h1>
-      <div className="cube-path-options path-select-cards">
-        {PATHS.map(path =>
-          <button key={path.id} className={`path-select-card piece${path.glint ? ' piece--glint' : ''}`} style={{ '--piece-color': path.color }}
+      <div className="cube-path-options path-select-cards" data-count={paths.length}>
+        {paths.map(path =>
+          <button key={path.id} className={`path-select-card piece${path.glint ? ' piece--glint' : ''}`} style={{ '--piece-color': path.color, '--piece-ink': path.ink }}
             onClick={() => { wormMenuFeedback(); actions[path.id](); }}>
             <span className="piece-face">
-              <span className="path-select-art"><ModeArtwork mode={path.id === 'levels' ? 'freeplay' : path.id} /></span>
+              <span className="path-select-art"><ModeArtwork mode={path.art} /></span>
               <span className="path-select-copy">
                 <span className="path-select-cta piece-trailer">{path.label} <b aria-hidden="true">→</b></span>
                 <span className="path-select-note">{path.note}</span>

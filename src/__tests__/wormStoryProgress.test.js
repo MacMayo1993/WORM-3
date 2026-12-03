@@ -81,7 +81,7 @@ it('sanitizes old, malformed, and gapped saves without unlocking reward claims',
 });
 it('requires every physical objective and rejects expiration or old tutorial clears', () => {
   const complete = { ...won, orbs: 36, colors: 6, uniqueTunnels: 5, bodyJumps: 5, landed: true,
-    rotations: 8, rotationSettled: true, healed: 6, remaining: 0, tailClear: true };
+    rotations: 8, rotationSettled: true, healed: 6, remaining: 0, tailClear: true, doubleJumps: 2 };
   for (let id = 1; id <= 6; id++) {
     expect(storyOutcome(storyLevel(id), complete)).toMatchObject({ stars: 3 });
     expect(storyOutcome(storyLevel(id), { ...complete, elapsed: storyLevel(id).limit + 0.01 })).toBeNull();
@@ -92,8 +92,9 @@ it('requires every physical objective and rejects expiration or old tutorial cle
   expect(storyOutcome(storyLevel(4), { ...complete, rotationSettled: false })).toBeNull();
   expect(storyOutcome(storyLevel(5), { ...complete, colors: 5 })).toBeNull();
   expect(storyOutcome(storyLevel(6), { ...complete, remaining: 1 })).toBeNull();
-  expect(storyOutcome(storyLevel(6), { ...complete, orbs: 35 })).toBeNull();
-  expect(storyOutcome(storyLevel(6), { ...complete, rotations: 5 })).toBeNull();
+  expect(storyOutcome(storyLevel(6), { ...complete, orbs: storyLevel(6).orbs - 1 })).toBeNull();
+  expect(storyOutcome(storyLevel(6), { ...complete, rotations: storyLevel(6).rotations - 1 })).toBeNull();
+  expect(storyOutcome(storyLevel(6), { ...complete, doubleJumps: storyLevel(6).mechanics.doubleJumps - 1 })).toBeNull();
 });
 
 it('Book receives its XP bonus on first Story clears', () => {

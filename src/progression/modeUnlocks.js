@@ -15,14 +15,19 @@ import { wormLevelsCompleted } from '../worm/wormUnlocks.js';
 export const MODE_GATE_KEY = 'worm3_mode_gate';
 export const MODE_GATES = ['new', 'gated', 'open'];
 
-/** WORM levels cleared to open each carousel mode (ids as ModeCarousel uses them). */
+/**
+ * WORM levels cleared to open each carousel mode (ids as ModeCarousel uses them).
+ * Teach opens with Flip Cube: the solving course and the puzzle half are the
+ * game's other half, and holding them for ten levels (about forty minutes of
+ * WORM at par) kept away the players who came for the cube.
+ */
 export const MODE_UNLOCK_LEVELS = {
   worm: 0,
   store: 1,
   freeplay: 3,
+  cube: 3,
   chaos: 5,
-  random: 8,
-  cube: 10
+  random: 8
 };
 
 /** The carousel's display names, for unlock notices. */

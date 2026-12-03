@@ -49,7 +49,8 @@ it('recovers level 6 after the authored supply disappears without enough heal cr
   const h = setup();
   while (h.pairs().length) h.seal();
   h.practice.pendingMouths = [];
-  h.sim.healed = 4;
+  // Two heals still owed.
+  h.sim.healed = storyLevel(6).target - 2;
   expect(h.refill()).not.toBeNull();
   expect(h.refill()).not.toBeNull();
   expect(h.pairs()).toHaveLength(2);

@@ -29,25 +29,27 @@ Title, author, source URL and licence for the nine come from the `asset.extras` 
 
 | File | Size | Source |
 |---|---|---|
-| `lounge.exr` | 25 MB | **Poly Haven, "Aft Lounge"** (CC0). The EXR header records the Poly Haven conversion command. Credited in app. |
-| `umbrella.exr` | 21 MB | **Poly Haven, "Outdoor Umbrellas"** (CC0). Same evidence. Credited in app. |
+| `lounge.exr` | 3.8 MB | **Poly Haven, "Aft Lounge"** (CC0). The EXR header records the Poly Haven conversion command. Credited in app. |
+| `umbrella.exr` | 4.4 MB | **Poly Haven, "Outdoor Umbrellas"** (CC0). Same evidence. Credited in app. |
 | `presets/potsdamer_platz_1k.hdr` | 1.5 MB | **Poly Haven, "Potsdamer Platz"** (CC0), drei's `city` preset, copied from [pmndrs/drei-assets@456060a](https://github.com/pmndrs/drei-assets/tree/456060a26bbeb8fdf79326f224b6d99b8bcce736/hdri). The header says "Made with Adobe Photoshop" (drei re-saved it), so the guard test holds it to that recorded source instead. Credited in app. |
 | `presets/dikhololo_night_1k.hdr` | 1.7 MB | **Poly Haven, "Dikhololo Night"** (CC0), drei's `night` preset, same source and same evidence. Credited in app. |
 | `beach.hdr` | 21 MB | Unverified: no provenance in the file |
-| `cave.exr` | 7.5 MB | Unverified |
-| `cobblestone.exr` | 2.3 MB | Unverified |
-| `desert.exr` | 2.2 MB | Unverified |
-| `fireplace.exr` | 22 MB | Unverified |
-| `forest.exr` | 9.6 MB | Unverified |
-| `paris.exr` | 23 MB | Unverified |
-| `shanghai.exr` | 4.9 MB | Unverified |
-| `snow.exr` | 2.0 MB | Unverified |
-| `stadium.exr` | 7.6 MB | Unverified |
-| `sunset.exr` | 4.1 MB | Unverified |
+| `cave.exr` | 4.9 MB | Unverified |
+| `cobblestone.exr` | 1.4 MB | Unverified |
+| `desert.exr` | 1.3 MB | Unverified |
+| `fireplace.exr` | 3.6 MB | Unverified |
+| `forest.exr` | 6.4 MB | Unverified |
+| `paris.exr` | 1.6 MB | Unverified |
+| `shanghai.exr` | 3.1 MB | Unverified |
+| `snow.exr` | 1.3 MB | Unverified |
+| `stadium.exr` | 4.8 MB | Unverified |
+| `sunset.exr` | 2.4 MB | Unverified |
 
 The file names resemble common Poly Haven and similar HDRI libraries, but a name is not evidence, so they are not credited on a guess. Environment maps from Poly Haven are CC0 (no credit required); other libraries are not all so permissive, and some forbid redistributing the raw files, which is what a `public/` folder does. Each needs its source confirmed.
 
-`environments/thumbnails/` holds generated previews of the above; they inherit each map's status.
+`environments/thumbnails/` holds generated previews of the above (800-px WebP); they inherit each map's status.
+
+**Encoding.** Every `.exr` is stored as RGB half-float with DWAA compression (level 200) and keeps its original header metadata, plus a `comments` attribute saying so. The game's EXR loader converts every map to half-float on load and clamps at 65504, so half-float storage loses nothing the game draws; DWAA at level 200 measures 43.7–53 dB PSNR against the originals as the backdrop is drawn. This took the maps from 132 MB to 39 MB, and Story 1-1's panorama from 21.4 MB to 4.4 MB. Re-encode new maps the same way.
 
 ### Runtime third-party fetch (resolved)
 

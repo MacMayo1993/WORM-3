@@ -13,8 +13,8 @@ import { makeTileTrail, ttPush } from '../worm/circularBuffers.js';
 
 // Independent checklist of every authored power quest, including required variety.
 const POOLS = {
-  7: ['magnet', 'rocket'], 8: ['water', 'fire', 'grass'], 13: ['grass'], 17: ['rocket', 'air'], 18: ['explode'],
-  20: ['magnet', 'explode', 'water', 'rocket', 'fire'],
+  7: ['rocket'], 8: ['water', 'fire', 'grass'], 10: ['magnet'], 13: ['grass'], 17: ['rocket', 'air'], 18: ['explode'],
+  20: ['water', 'fire'],
   24: ['water', 'fire'], 27: ['water', 'fire', 'grass'], 28: ['explode', 'rocket'],
   30: ['magnet', 'explode', 'water', 'fire', 'grass'], 36: ['water', 'fire', 'grass', 'ice'],
   37: ['explode', 'rocket'], 40: ['magnet', 'explode', 'water', 'rocket', 'fire', 'grass', 'ice', 'lightning', 'air'],
@@ -145,9 +145,9 @@ it('does not skip a quest power when every safe position is blocked by the body'
   expect(sim.specials[0].type).toBe('magnet');
 });
 
+// Level 10 is Chapter 1's magnet lesson.
 it('keeps magnet catches in actual reach and bounds support across repeated missed offerings', () => {
-  const { sim, p, size, reoffer } = setup(7);
-  p.mechanics.rockets = 1;
+  const { sim, size, reoffer } = setup(10);
   sim.powerups = [];
   for (let attempt = 0; attempt < 30; attempt++) {
     // Alternate faces to leave old support far away from the next offering.
@@ -163,8 +163,8 @@ it('keeps magnet catches in actual reach and bounds support across repeated miss
 });
 
 it('counts existing remote food before allocating magnet support and only supplies outstanding catches', () => {
-  const { sim, p, reoffer } = setup(7);
-  p.mechanics.rockets = 1; p.mechanics.magnetOrbs = 3;
+  const { sim, p, reoffer } = setup(10);
+  p.mechanics.magnetOrbs = 3;
   sim.powerups = [];
   // The magnet lands on a drawn tile of the local patch; hold the draw so both
   // offers land on the same tile and share one catch ring.

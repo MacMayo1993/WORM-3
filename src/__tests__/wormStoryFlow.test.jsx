@@ -410,22 +410,28 @@ it.each([2, 5, 6])('can reach the healing target for level %i through real movem
   if (id === 6) expect(state().wormStoryResult).toBeNull(); // turns + 30 orbs still required
 });
 
-it('offers a magnet after the opening, then a rocket after the magnet recovery window', () => {
+// Chapter 1 teaches the rocket at level 7 and the magnet at level 10, one power each.
+it('offers the level 7 rocket after the opening, and no more quest powers once it lands', () => {
   act(() => useGameStore.setState({ playerProgress: { ...newProgress(), wormStory: { stars: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [i+1, 1])), claimed: {} } } }));
   begin(7);
   expect(state().wormEnemiesEnabled).toBe(false);
   expect(state().wormSpecials.filter(p => !p.storyBonus)).toHaveLength(0);
   travelUntil(() => state().wormSpecials.some(p => !p.storyBonus));
-  const magnet = state().wormSpecials[0]; expect(magnet.type).toBe('magnet');
-  seek(magnet, () => worm.magnetT.current > 0);
-  travelUntil(() => state().wormSpecials.some(p => p.type === 'rocket'));
-  const rocket = state().wormSpecials.find(p => p.type === 'rocket');
+  const rocket = state().wormSpecials.find(p => !p.storyBonus); expect(rocket.type).toBe('rocket');
   seek(rocket, () => state().wormRocketActive);
   expect(state().wormStoryResult).toBeNull();
   travelUntil(() => !state().wormRocketActive);
   frame();
   expect(state().wormSpecials.filter(p => !p.storyBonus)).toHaveLength(0);
   expect(state().wormStoryResult).toBeNull();
+});
+it('offers the level 10 magnet after the opening', () => {
+  act(() => useGameStore.setState({ playerProgress: { ...newProgress(), wormStory: { stars: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i+1, 1])), claimed: {} } } }));
+  begin(10);
+  expect(state().wormEnemiesEnabled).toBe(false);
+  travelUntil(() => state().wormSpecials.some(p => !p.storyBonus));
+  const magnet = state().wormSpecials.find(p => !p.storyBonus); expect(magnet.type).toBe('magnet');
+  seek(magnet, () => worm.magnetT.current > 0);
 });
 it('offers level 30 Explode after a missed magnet and publishes the new quest marker', () => {
   const questPowers = () => state().wormSpecials.filter(p => !p.storyBonus && !p.storyCenterElement);
@@ -498,11 +504,7 @@ it('heals a paid tunnel early in a level with surround and ability tasks', () =>
   act(() => useGameStore.setState({ playerProgress: { ...newProgress(), wormStory: { stars: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i+1, 1])), claimed: {} } } }));
   begin(9);
   expect(state().size).toBe(6);
-  expect(worm.storyBombsNeeded()).toBe(true);
-  for (let id = 1; id <= storyLevel(9).mechanics.bombs; id++) {
-    expect(worm.storyBombsNeeded()).toBe(true);
-    act(() => worm.recordStoryBomb(id));
-  }
+  // Chapter 1 has no bombs or enemies (they start at levels 18 and 20).
   expect(worm.storyBombsNeeded()).toBe(false);
   // Exercise deposits without the independent combat director.
   act(() => useGameStore.setState({ wormEnemiesEnabled: false }));

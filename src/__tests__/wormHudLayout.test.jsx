@@ -148,7 +148,7 @@ it('puts Start level at the bottom, counts down, then shows automatic checked ta
   const runId = useGameStore.getState().wormRunId;
   useGameStore.setState({ wormStoryLevel: 7, wormStoryReady: true, wormStoryStarted: false, wormStoryChecklist: null, wormPauseMenuOpen: false });
   renderPhase('crawling');
-  expect(host.querySelectorAll('.worm-story-checklist li')).toHaveLength(6);
+  expect(host.querySelectorAll('.worm-story-checklist li')).toHaveLength(4); // level 7: boosts, a rocket, heals, orbs
   expect(host.querySelector('.worm-hud-bottom .worm-story-checklist')).not.toBeNull();
   expect(host.querySelector('.worm-hud-top .worm-story-start')).toBeNull();
   expect(host.querySelector('.worm-primary-actions')).toBeNull();

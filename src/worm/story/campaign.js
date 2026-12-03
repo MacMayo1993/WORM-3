@@ -26,41 +26,46 @@ export const STORY_CHAPTER_DATA = [
 // landing and run their existing optional-power clock, without a length goal.
 export const STORY_LEVEL_DATA = [
   // ── Chapter 1 · Crash Landing ─────────────────────────────────────────────────────
+  // The opening chapter is paced for a player meeting everything for the first
+  // time: at most two new ideas and four tasks per level, and no level over five
+  // minutes. Bombs and enemies wait for Chapter 2 (levels 18 and 20).
   { id: 1, cubeSize: 6, title: 'First Crawl', subtitle: 'A hatchling on a wrecked ship.',
     kind: 'orbs', target: 24, colors: 6, speed: 1.5, starOrbs: 25, par: 130, limit: 225, points: 25,
     mechanics: {} },
   { id: 2, cubeSize: 6, title: 'Through the Looking Glass', subtitle: 'Every tile is a door.',
-    kind: 'tunnel', target: 5, speed: 1.65, par: 175, limit: 305, points: 25,
+    kind: 'tunnel', target: 4, speed: 1.65, par: 140, limit: 245, points: 25,
     tip: 'Jump onto a raised tile to ride its tunnel. The marker points to a pair you have not crossed.' },
   { id: 3, cubeSize: 6, title: 'Clear Your Tail', subtitle: 'A worm’s worst enemy.',
     kind: 'jump', target: 5, orbs: 18, speed: 1.76, par: 150, limit: 265,
     reward: ['hat_party', 'hat_tophat'], rewardLabel: 'Choose a hat', fallback: 100 },
   { id: 4, cubeSize: 6, title: 'Moving Ground', subtitle: 'The gears are jammed on.',
-    kind: 'rotation', target: 8, orbs: 24, speed: 1.88, rotateEvery: 14, par: 200, limit: 350, points: 25 },
+    kind: 'rotation', target: 6, orbs: 20, speed: 1.88, rotateEvery: 14, par: 160, limit: 280, points: 25 },
   { id: 5, cubeSize: 6, title: 'Color Collector', subtitle: 'Two ends of the same door.',
-    kind: 'collector', target: 4, orbs: 20, colors: 6, speed: 2.06, rotateEvery: 14, par: 190, limit: 330,
+    kind: 'collector', target: 3, orbs: 18, colors: 6, speed: 2.06, rotateEvery: 14, par: 155, limit: 270,
     reward: ['scheme_forest', 'scheme_tropical'], rewardLabel: 'Choose a palette', fallback: 100 },
   { id: 6, cubeSize: 6, title: 'Restore the Cube', subtitle: 'The navigation deck.',
-    kind: 'restore', target: 6, orbs: 36, rotations: 6, speed: 2.25, rotateEvery: 11, par: 320, limit: 560,
+    kind: 'restore', target: 3, orbs: 20, rotations: 4, speed: 2.25, rotateEvery: 11, par: 170, limit: 300,
+    mechanics: { doubleJumps: 2 },
     reward: ['skin_royal', 'skin_ocean'], rewardLabel: 'Choose a skin', fallback: 150 },
   { id: 7, cubeSize: 6, title: 'Full Throttle', subtitle: 'The Healer Corps’ old gear.',
-    kind: 'mastery', target: 3, orbs: 28, speed: 2.25, rotateEvery: 13, par: 280, limit: 485,
-    mechanics: { boosts: 3, doubleJumps: 3, rockets: 1, magnetOrbs: 4 },
+    kind: 'mastery', target: 2, orbs: 20, speed: 2.25, rotateEvery: 13, par: 165, limit: 290,
+    mechanics: { boosts: 2, rockets: 1 },
     reward: ['accessory_spoolBackpack', 'accessory_windupKey'], rewardLabel: 'Choose an accessory', fallback: 200 },
   { id: 8, cubeSize: 6, title: 'Force of Nature', subtitle: 'Weather spilled from the Core.',
-    kind: 'mastery', target: 3, orbs: 28, speed: 2.25, rotateEvery: 13, par: 375, limit: 650,
-    // Its tip and Mobi's lines name these elements, so this level keeps them.
-    elementTypes: ['water', 'fire', 'grass'],
-    mechanics: { uniqueElements: 3 },
-    tip: 'Earth is the green mountain orb: land to grow a spring pad, then jump from it for a bigger leap.',
+    kind: 'mastery', target: 2, orbs: 20, speed: 2.25, rotateEvery: 13, par: 170, limit: 300,
+    // Mobi's lines name these elements, so this level keeps them. Earth, with its
+    // spring pad, has its own lesson at level 13; three elements here did not fit
+    // Chapter 1's five-minute levels.
+    elementTypes: ['water', 'fire'],
+    mechanics: { uniqueElements: 2 },
     reward: ['scheme_aurora', 'scheme_cosmic'], rewardLabel: 'Choose a palette', fallback: 150 },
-  { id: 9, cubeSize: 6, title: 'Under Siege', subtitle: 'War leftovers in the hold.',
-    kind: 'mastery', target: 4, orbs: 28, speed: 2.25, rotateEvery: 14, par: 290, limit: 505,
-    mechanics: { ringHeals: 1, signatures: 2, bombs: 2, kills: 2 },
+  { id: 9, cubeSize: 6, title: 'Hold Fast', subtitle: 'Wrap the doors in the hold.',
+    kind: 'mastery', target: 3, orbs: 20, speed: 2.25, rotateEvery: 14, par: 170, limit: 300,
+    mechanics: { ringHeals: 1, signatures: 2 },
     reward: ['hat_crown', 'hat_wizard'], rewardLabel: 'Choose a hat', fallback: 150 },
   { id: 10, cubeSize: 6, title: 'Worm Ascendant', subtitle: 'Bite marks on the inside.',
-    kind: 'mastery', target: 4, orbs: 30, rotations: 6, speed: 2.25, rotateEvery: 14, starOrbs: 32, par: 280, limit: 490,
-    mechanics: { kills: 2 },
+    kind: 'mastery', target: 3, orbs: 22, rotations: 4, speed: 2.25, rotateEvery: 14, starOrbs: 24, par: 170, limit: 300,
+    mechanics: { magnetOrbs: 4 },
     reward: ['skin_gold', 'skin_galaxy'], rewardLabel: 'Choose a champion skin', fallback: 300 },
 
   // ── Chapter 2 · Every Deck ────────────────────────────────────────────────────────
@@ -87,15 +92,17 @@ export const STORY_LEVEL_DATA = [
     tip: 'Collect the mint Air orb, then jump and land safely. Air jumps travel 35% farther and rise 40% higher; a rocket landing does not count as an Air jump.',
     reward: ['hat_paperboat', 'hat_thimble'], rewardLabel: 'Choose a hat', fallback: 150 },
   { id: 18, cubeSize: 6, title: 'Blast Radius', subtitle: 'Pieces apart, twins together.',
-    kind: 'mastery', target: 3, orbs: 26, speed: 2.33, rotateEvery: 15, par: 215, limit: 375,
-    mechanics: { explodes: 2 },
+    kind: 'mastery', target: 3, orbs: 26, speed: 2.33, rotateEvery: 15, par: 250, limit: 435,
+    // The first bombs (moved from Chapter 1): ring one with your body to defuse it.
+    mechanics: { explodes: 2, bombs: 2 },
     tip: 'Steer onto the marked explode orb to split the cube.',
     reward: ['skin_lava', 'skin_ice'], rewardLabel: 'Choose a skin', fallback: 150 },
   { id: 19, cubeSize: 8, title: 'Neon Arcade', subtitle: 'Every lane leads inward.',
     kind: 'tunnel', target: 6, speed: 2.4, par: 225, limit: 390, points: 35 },
   { id: 20, cubeSize: 8, title: 'Size Summit', subtitle: 'Sealed from the inside.',
     kind: 'mastery', target: 4, orbs: 36, rotations: 6, speed: 2.4, rotateEvery: 13, starOrbs: 38, par: 540, limit: 935,
-    mechanics: { explodes: 1, rockets: 1, magnetOrbs: 4, elementPickups: 2, signatures: 1 },
+    // The first enemies (moved from Chapter 1), with the chapter's elements and ability.
+    mechanics: { kills: 2, elementPickups: 2, signatures: 1 },
     reward: ['accessory_knittedScarf', 'accessory_leafCape'], rewardLabel: 'Choose an accessory', fallback: 250 },
 
   // ── Chapter 3 · Strange Views ─────────────────────────────────────────────────────

@@ -29,6 +29,18 @@ it('keeps all three illustrated cube paths actionable and returns keyboard focus
   render(null); expect(document.activeElement).toBe(outside); outside.remove();
 });
 
+it('offers the puzzle packs beside the other cube paths when it can open them', () => {
+  const packs = vi.fn();
+  render(<CubeModeSelectScreen onLevels={vi.fn()} onRubiks={vi.fn()} onDisparity={vi.fn()} onPacks={packs} onBack={vi.fn()} />);
+  const options = [...host.querySelectorAll('.cube-path-options>button')];
+  expect(options).toHaveLength(4);
+  expect(host.querySelector('.cube-path-options').dataset.count).toBe('4');
+  const card = options.find(option => option.textContent.includes('Puzzle packs'));
+  expect(card.textContent).toContain('Daily Descent');
+  click(card);
+  expect(packs).toHaveBeenCalledOnce();
+});
+
 it('keeps live setup selections while tabs and Next move through the compact wizard', () => {
   const finish = vi.fn();
   function Setup() {

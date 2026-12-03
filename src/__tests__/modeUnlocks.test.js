@@ -48,7 +48,8 @@ describe('lock copy', () => {
 describe('modesUnlockedBetween', () => {
   it('names the modes a clear just opened', () => {
     expect(modesUnlockedBetween(cleared(0), cleared(1))).toEqual(['store']);
-    expect(modesUnlockedBetween(cleared(2), cleared(3))).toEqual(['freeplay']);
+    // Teach opens with Flip Cube: the puzzle half arrives together.
+    expect(modesUnlockedBetween(cleared(2), cleared(3))).toEqual(['freeplay', 'cube']);
     expect(modesUnlockedBetween(cleared(3), cleared(4))).toEqual([]);
     expect(modesUnlockedBetween(cleared(0), cleared(1), 'open')).toEqual([]);
   });

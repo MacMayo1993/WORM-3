@@ -46,6 +46,12 @@ export const createProgressionSlice = (set, get) => ({
   }),
   // Mobi's line the first time a player meets one of WORM's moving parts
   // (worm/mobiFirsts.js), once per save; shown by the HUD's MobiLineNotice.
+  // A control the first-run coach taught (controlsCoach.js), once per save.
+  learnControl: id => set(state => {
+    const mark = `first:coach:${id}`;
+    if (state.demoMode || state.playerProgress.milestones[mark]) return {};
+    return { playerProgress: { ...state.playerProgress, milestones: { ...state.playerProgress.milestones, [mark]: 1 } } };
+  }),
   sayMobiFirst: id => set(state => {
     const text = MOBI_FIRSTS[id];
     if (state.demoMode || !text) return {};

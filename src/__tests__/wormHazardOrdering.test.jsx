@@ -292,7 +292,7 @@ it('spawns a Story bomb, credits only a full live ring, and suppresses ordinary 
   isBombDisarmed.mockImplementation(actualDisarm);
   sim.pos = { x: 0, y: 0, z: 2, dirKey: 'PZ' };
   worm.storyBombsNeeded = () => true; worm.recordStoryBomb = vi.fn();
-  act(() => useGameStore.setState({ wormStoryLevel: 9, wormStoryStarted: true, wormStoryResult: null, wormPaused: false }));
+  act(() => useGameStore.setState({ wormStoryLevel: 18, wormStoryStarted: true, wormStoryResult: null, wormPaused: false }));
   const props = React.Children.toArray(tree.props.children.props.children).find(child => child.type === HealerBombs).props;
   for (let i = 0; i < 600 && props.bombsRef.current.length === 0; i++) tick();
   expect(props.bombsRef.current).toHaveLength(1);
