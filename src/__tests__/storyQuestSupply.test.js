@@ -59,7 +59,7 @@ it.each(WORM_STORY_LEVELS)('level $id supplies six colors, every tunnel and recu
     const { size, sim, p, reoffer } = setup(level.id, character);
     expect(Object.keys(p.orbTargets)).toHaveLength(6);
     expect(new Set(sim.powerups.map(tileKey)).size).toBe(sim.powerups.length);
-    const pairs = ['tunnel', 'collector', 'restore', 'mastery'].includes(level.kind) ? level.target : 0;
+    const pairs = ['tunnel', 'collector', 'restore', 'mastery'].includes(level.kind) ? level.target : level.enemyEncounters ? 1 : 0;
     expect(getActiveTunnels(p.cubies, size).length + p.pendingMouths.length).toBe(pairs);
     // No completed goals: missed magnets/mastery cannot hold other tasks hostage.
     const pool = POOLS[level.id] ?? [];

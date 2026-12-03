@@ -185,8 +185,8 @@ const head = { x: 0, y: 0, z: 4, dirKey: 'PZ' };
 const player = () => ({ head, heading: 'up', position: surfacePose(head, head, 0, 5).position,
   phase: 'active', alive: true, healed: 6, protected: true, elementT: 0 });
 const flippedPair = [{ tunnel: { pairId: 'practice', entry: { ...head, y: 3 }, exit: { x: 4, y: 1, z: 0, dirKey: 'NZ' } } }];
-function tickCombat(c, p, count, goal = 6, tunnels = flippedPair) {
-  for (let i = 0; i < count; i++) stepStoryCombat(c, .05, p, goal, tunnels);
+function tickCombat(c, p, count, encounterLimit = 6, tunnels = flippedPair) {
+  for (let i = 0; i < count; i++) stepStoryCombat(c, .05, p, encounterLimit, tunnels);
 }
 it('offers all enemy types from a live mouth; only real kills count and no arena win fires', () => {
   const c = makeStoryCombat(5), p = player();

@@ -10,12 +10,12 @@ export function makeStoryCombat(size) {
 }
 
 // The director accepts only live flipped pairs from the committed-board snapshot.
-// Story's tunnel supply opens a replacement pair if healing leaves none.
-export function stepStoryCombat(c, delta, player, goal, tunnels, onHit) {
+// An appearance counts against the budget even if the player never fires.
+export function stepStoryCombat(c, delta, player, encounterLimit, tunnels, onHit) {
   const dt = Math.max(0, Math.min(delta, 0.05));
   if (!c.encounter) {
     stepAmbientCombat(c, dt, player, [], onHit);
-    if (player.blocked || player.alive === false || player.phase !== 'active' || player.rotating || player.hazardBusy || c.health <= 0 || c.quiet > 0 || c.kills >= goal) return;
+    if (player.blocked || player.alive === false || player.phase !== 'active' || player.rotating || player.hazardBusy || c.health <= 0 || c.quiet > 0 || c.encounters >= encounterLimit) return;
     for (const { tunnel } of tunnels) {
       const mouth = [tunnel.entry, tunnel.exit].find(tile => safeMouth(tile, player));
       if (!mouth) continue;
@@ -41,7 +41,7 @@ export function stepStoryCombat(c, delta, player, goal, tunnels, onHit) {
       if (!safeMouth(c.portal, player)) {
         retreatAmbientEncounter(c); c.quiet = 3; return;
       }
-      c.enemies = [makeEnemy(c, ['crawler', 'scout', 'brute'][c.kills % 3])];
+      c.enemies = [makeEnemy(c, ['crawler', 'scout', 'brute'][c.encounters % 3])];
       c.encounters++;
     }
     return;

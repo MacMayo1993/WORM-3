@@ -74,7 +74,9 @@ describe('the new chapters use the whole cube', () => {
     // storySmallBoardBalance.test.js. Requiring the longest checklist here
     // would force removed chain tasks back into level 60's repair finale.
     const fullSizeFinales = WORM_STORY_CHAPTERS.slice(1).filter(chapter => chapter.levels.at(-1).cubeSize > 4);
-    for (const chapter of fullSizeFinales) {
+    // Size Summit now has five tasks and optional enemies; Air Steps has six.
+    expect(storyChecklist(storyLevel(20))).toHaveLength(5);
+    for (const chapter of fullSizeFinales.filter(chapter => chapter.id !== 2)) {
       const goals = chapter.levels.map(level => storyChecklist(level).length);
       expect(goals.at(-1)).toBe(Math.max(...goals));
     }
@@ -123,7 +125,7 @@ describe.each(WORM_STORY_LEVELS.filter(level => level.id > 10))('level $id: $tit
   it('stages a board the objective can be completed on', () => {
     const { size, sim, staged } = stage(level);
     const tunnels = getActiveTunnels(staged.cubies, size);
-    const pairs = ['tunnel', 'collector', 'restore', 'mastery'].includes(level.kind) ? level.target : 0;
+    const pairs = ['tunnel', 'collector', 'restore', 'mastery'].includes(level.kind) ? level.target : level.enemyEncounters ? 1 : 0;
     expect(tunnels).toHaveLength(Math.min(2,pairs));
     expect(tunnels.length + staged.pendingMouths.length).toBe(pairs);
     // Larger boards stage the early quotas up front; pocket decks and later routes rely on real refills.
@@ -155,9 +157,9 @@ describe.each(WORM_STORY_LEVELS.filter(level => level.id > 10))('level $id: $tit
     if (level.kind !== 'jump') for (const key of mouths) expect(body.has(key)).toBe(false);
   });
 
-  it('only asks for fights, bombs and surrounds on boards with room for them', () => {
+  it('only places enemies, bombs and surrounds on boards with room for them', () => {
     const size = level.cubeSize ?? 5, m = level.mechanics ?? {};
-    if (m.kills || m.bombs || m.ringHeals) expect(size).toBeGreaterThanOrEqual(5);
+    if (level.enemyEncounters || m.bombs || m.ringHeals) expect(size).toBeGreaterThanOrEqual(5);
     if (m.magnetOrbs) expect(size).toBeGreaterThanOrEqual(4);
     if (level.kind === 'jump') {
       expect(size).toBeGreaterThanOrEqual(4);

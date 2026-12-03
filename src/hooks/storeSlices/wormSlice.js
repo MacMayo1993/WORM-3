@@ -176,7 +176,7 @@ export const createWormSlice = (set, get) => ({
     wormHealerMode: true,
     wormStoryLevel: storyId,
     wormCombatMode: combat === true && !state.demoMode && !storyId,
-    wormEnemiesEnabled: storyId ? !!storyLevel(storyId).mechanics?.kills : enemies !== false,
+    wormEnemiesEnabled: storyId ? !!storyLevel(storyId).enemyEncounters : enemies !== false,
     xpRun: state.demoMode || combat || storyId ? null : createXpRun('worm', (state.wormRunId ?? 0) + 1, state.playerProgress.xp, {
       multiplier: wormMultiplier(speed ?? state.wormSpeed, interval ?? state.wormholeInterval) * characterXpMultiplier(state.wormCharacter),
       character: state.wormCharacter,

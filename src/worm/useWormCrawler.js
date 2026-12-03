@@ -664,7 +664,7 @@ export function useWormCrawler(size, cubies) {
         }
         if (state.wormEnemiesEnabled && !state.wormCombatMode && !state.demoMode && state.wormHealerMode &&
             state.wormGamePhase === 'active' && !sim.combat) {
-            sim.combat = story?.mechanics?.kills ? makeStoryCombat(sizeRef.current) : makeAmbientCombat(sizeRef.current);
+            sim.combat = story?.enemyEncounters ? makeStoryCombat(sizeRef.current) : makeAmbientCombat(sizeRef.current);
             combatBridge.current = sim.combat;
         }
         const combatHeld = state.wormPaused || document.hidden || sim.jumpRescueT > 0 || !sim.alive || sim.phase !== 'crawling' ||
@@ -718,7 +718,7 @@ export function useWormCrawler(size, cubies) {
                 const tunnels = getWormTunnelSnapshot(current.cubies,sizeRef.current,current.rotationEpoch).tunnels
                     .filter(hit => !sim.voidTunnelKeys.has(hit.tunnelKey) && burrowEntryOpen(sim.burrows.pairs.get(hit.tunnel.pairId)) &&
                         isFlippedEnemySource(current.cubies, hit.tunnel.entry) && isFlippedEnemySource(current.cubies, hit.tunnel.exit));
-                if (c.story) stepStoryCombat(c, delta, combatPlayer, story?.mechanics?.kills ?? 0, tunnels, onContact);
+                if (c.story) stepStoryCombat(c, delta, combatPlayer, story?.enemyEncounters ?? 0, tunnels, onContact);
                 else stepAmbientCombat(c,delta,combatPlayer,tunnels,onContact);
             } else {
                 combatPlayer.portalSpawnOpen = isFlippedEnemySource(current.cubies, c.portal);
