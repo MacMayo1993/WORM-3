@@ -6,8 +6,9 @@ vi.mock('@fontsource/bungee/files/bungee-latin-400-normal.woff', () => ({ defaul
 const recordModePlay = vi.hoisted(() => vi.fn());
 const store = vi.hoisted(() => ({ modeGate: 'open', playerProgress: {} }));
 vi.mock('../hooks/useGameStore.js', () => ({ useGameStore: selector => selector({ modePlays: {}, parityPoints: 0, ownedItems: [], recordModePlay, ...store }) }));
+import { RUBIKS_CLASSIC } from '../utils/constants.js';
 import { ModeCarousel } from '../components/menus/MainMenu.jsx';
-import { consumeModeDive, getCarouselFace, isCarouselActive } from '../components/menus/menuCarouselState.js';
+import { consumeModeDive, getCarouselFace, getCarouselTheme, isCarouselActive } from '../components/menus/menuCarouselState.js';
 
 let host, root, launch;
 const click = selector => act(() => host.querySelector(selector).click());
@@ -56,6 +57,25 @@ it('rotates the shared cube face for direct selection and clears the carousel on
   expect(getCarouselFace()).toBe('PX'); expect(host.querySelector('[role="status"]').textContent).toBe('TEACH mode, 3 of 6');
   act(() => root.render(null));
   expect(isCarouselActive()).toBe(false); expect(getCarouselFace()).toBeNull();
+});
+
+it('tints the paper from the opposite face without changing the mode accents', () => {
+  const { green, blue, red, orange, white, yellow } = RUBIKS_CLASSIC;
+  expect(getCarouselTheme()).toEqual({ face: 'NX', color: blue, locked: false });
+  for (const [label, face, accent, opposite] of [
+    ['FLIP CUBE', 'NY', yellow, white],
+    ['TEACH', 'PX', blue, green],
+    ['CHAOS', 'NZ', orange, red],
+    ['RANDOM', 'PZ', red, orange],
+    ['STORE', 'PY', white, yellow],
+    ['WORM', 'NX', green, blue],
+  ]) {
+    click(`[aria-label="Show ${label} mode"]`); advance(150);
+    expect(getCarouselTheme()).toEqual({ face, color: opposite, locked: false });
+    expect(host.querySelector('.live-carousel').style.getPropertyValue('--mode-accent')).toBe(accent);
+  }
+  act(() => root.render(null));
+  expect(getCarouselTheme()).toBeNull();
 });
 
 const wormCleared = n => ({ wormStory: { stars: Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, 1])) } });

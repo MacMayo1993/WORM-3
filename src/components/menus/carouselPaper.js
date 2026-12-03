@@ -7,7 +7,7 @@ import { LinearSRGBColorSpace } from 'three';
 // MenuPaperBackdrop does the rest in its shader.
 
 export const PAPER_FX = {
-  tint: 0.55,          // how strongly the presented mode's colour glows round the cube
+  tint: 0.55,          // how strongly the opposite face's colour glows round the cube
   tintEase: 5,         // per second: the glow crossfades as the carousel turns
   well: 0.22,          // how far the paper dips round the cube (lines drawn in toward it)
   rippleLife: 1.4,     // seconds a swipe's ripple runs
@@ -18,18 +18,9 @@ export const PAPER_FX = {
   wormSpeed: 1.3,      // grid squares a second
 };
 
-// The glow a pale mode colour (the Store's white face) wears instead.
-export const PALE_MODE_GLOW = '#f2c14e';
-
-/**
- * A mode's glow colour into `out`, as the raw display values the paper's
- * shader writes (no sRGB decode). The Store's face is white, which vanishes on
- * cream paper, so a pale mode colour glows in warm gold instead.
- */
+/** Raw display color for the paper shader (including white, no sRGB decode). */
 export function paperTintInto(out, hex) {
-  out.setStyle(hex, LinearSRGBColorSpace);
-  const light = out.r * 0.299 + out.g * 0.587 + out.b * 0.114;
-  return light > 0.82 ? out.setStyle(PALE_MODE_GLOW, LinearSRGBColorSpace) : out;
+  return out.setStyle(hex, LinearSRGBColorSpace);
 }
 
 /**

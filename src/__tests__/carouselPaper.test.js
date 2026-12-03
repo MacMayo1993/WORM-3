@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Color } from 'three';
 import {
-  carouselPaperLayoutInto, doodlesFor, revealStrokes, strokesLength, paintDoodles, paperTintInto, PADLOCK_STAMP, PALE_MODE_GLOW,
+  carouselPaperLayoutInto, doodlesFor, revealStrokes, strokesLength, paintDoodles, paperTintInto, PADLOCK_STAMP,
 } from '../components/menus/carouselPaper.js';
 import { CAROUSEL_MOOD_FACES } from '../components/menus/carouselWormMood.js';
 import {
@@ -103,9 +103,9 @@ describe('the paper\'s glow colour', () => {
     expect(out.b).toBeCloseTo(0, 6);
   });
 
-  it('glows warm gold for a pale mode (the Store\'s white face)', () => {
-    const gold = new Color().setStyle(PALE_MODE_GLOW, 'srgb-linear');
-    expect(paperTintInto(new Color(), '#f8f8f4').equals(gold)).toBe(true);
+  it('keeps the antipodal white tint neutral instead of substituting gold', () => {
+    const channel = 240 / 255;
+    expect(paperTintInto(new Color(), '#F0F0F0').toArray()).toEqual([channel, channel, channel]);
   });
 });
 

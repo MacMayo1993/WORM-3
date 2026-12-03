@@ -15,7 +15,7 @@ import { INTRO_PAPER_SHADER, introPaperTintInto } from '../components/intro/intr
 //
 // The opening cycles the sheet through all six cube sticker colours. The mode carousel (`carousel`) compiles a
 // second program on the same shader (CAROUSEL) that makes the paper answer the
-// screen: it glows in the presented mode's colour, dips round the cube, ripples
+// screen: it glows in the opposite face's colour, dips round the cube, ripples
 // when a swipe turns it, swirls into the PLAY dive, slides against the
 // pointer's lean, catches the cube's light sweep, greys out for a locked mode,
 // carries that mode's ink doodles in its margins, and has a doodle worm walking
@@ -130,7 +130,7 @@ const fragmentShader = `varying vec2 paperUv;
           float speck = step(0.995, paperHash(floor(paperUv * vec2(aspect, 1.0) * 260.0)));
           paper *= 0.985 + 0.03 * fibre - 0.05 * speck;
           paper *= 1.0 - 0.09 * smoothstep(0.38, 0.78, distance(paperUv, vec2(0.5)));
-          // The presented mode's colour glows round the cube, and tints its lines.
+          // The opposite face's colour glows round the cube, and tints its lines.
           float glow = uTintAmt * exp(-pow(dist / (r * 2.7), 2.0));
           paper = mix(paper, mix(paper, uTint, 0.42) + uTint * 0.06, glow * ${f(FX.tint)});
           ink = mix(ink, uTint * 0.62, glow * 0.6);
@@ -268,8 +268,8 @@ export default function MenuPaperBackdrop({ carousel = false, opening = false, o
     u.uDoodleSize.value = state.layout.size;
     u.uWormRow.value = state.layout.wormRow;
 
-    // The presented mode: its colour fades in, a new face sends a ripple out
-    // and its doodles ink themselves in.
+    // The opposite tint fades in while the presented face sends a ripple out
+    // and inks in its own doodles.
     const theme = getCarouselTheme();
     const ease = 1 - Math.exp(-FX.tintEase * dt);
     // Raw display values, like the rest of the paper (no sRGB decode).

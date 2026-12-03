@@ -50,7 +50,7 @@ export const getModeDiveState = () => _diveState;
 
 // What the carousel's paper needs from the rest of the screen, published by
 // its owners each frame or change and read by MenuPaperBackdrop: the presented
-// mode's look ({ face, color, locked }) from the carousel, and where the cube
+// mode's face and lock plus its opposite tint ({ face, color, locked }), and where the cube
 // is ({ x, y, z, radius } in world space) from the cube.
 let _theme = null;
 export const setCarouselTheme = (theme) => { _theme = theme; };
