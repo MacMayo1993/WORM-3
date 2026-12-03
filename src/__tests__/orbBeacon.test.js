@@ -9,12 +9,13 @@ import { PARITY_ORB_SCALE } from '../worm/healerWorm/constants.js';
 import { getOrbMaterials } from '../worm/orbMaterials.js';
 
 describe('parity orb size', () => {
-  it('is 15% smaller than the original design, every part in proportion', () => {
+  it('keeps the pickup silhouette scaled while the larger gem fits inside its shell', () => {
     expect(PARITY_ORB_SCALE).toBe(0.85);
     const radius = geometry => { geometry.computeBoundingSphere(); return geometry.boundingSphere.radius; };
     expect(radius(PARITY_ORB_GEOMETRIES.normal.shell)).toBeCloseTo(0.21 * 0.85, 4);
-    expect(radius(PARITY_ORB_GEOMETRIES.normal.innerCore)).toBeCloseTo(0.115 * 0.85, 4);
+    expect(radius(PARITY_ORB_GEOMETRIES.normal.innerCore)).toBeCloseTo(0.145 * 0.85, 4);
     expect(radius(PARITY_ORB_GEOMETRIES.target.shell)).toBeCloseTo(0.27 * 0.85, 4);
+    expect(radius(PARITY_ORB_GEOMETRIES.target.innerCore)).toBeCloseTo(0.185 * 0.85, 4);
     // Torus: outer radius = ring radius + tube.
     expect(radius(PARITY_ORB_GEOMETRIES.normal.ringA)).toBeCloseTo((0.37 + 0.011) * 0.85, 3);
     // The merged cage is built from the scaled pieces, not scaled twice.

@@ -6,12 +6,19 @@ import { createParityMobiusGeometry } from './parityGeometry.js';
 import { createParityCageGeometry } from './parityCage.js';
 import { PARITY_ORB_SCALE } from './healerWorm/constants.js';
 
+// Nonindexed triangles read as cut-glass facets without a new material variant.
+const crystal = radius => {
+  const geometry = new THREE.IcosahedronGeometry(radius, 1);
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
 const _orbGeos = {
   normal: {
     shell:        new THREE.SphereGeometry(0.21, 24, 18),          // smooth glassy gem shell; ~0.3 units on screen, so 24×18 is round (32×32 was 2.4× the triangles)
-    innerCore:    new THREE.SphereGeometry(0.115, 14, 10),         // bright energy core seen through the shell
+    innerCore:    crystal(0.145),         // cut gemstone visible through the shell
     innerGlow:    new THREE.SphereGeometry(0.30, 24, 18),          // soft additive inner halo (smooth, not faceted)
-    core:         createParityMobiusGeometry(0.24, 0.08),                           // Möbius strip — smaller accent ring, antipodal color
+    core:         createParityMobiusGeometry(0.24, 0.094),                           // Möbius strip in the tile’s color
     ringA:        new THREE.TorusGeometry(0.370, 0.011, 6, 18),    // orbit rings sit just outside the strip
     ringB:        new THREE.TorusGeometry(0.370 * 0.92, 0.009, 6, 18),
     electron:     new THREE.SphereGeometry(0.042, 7, 7),
@@ -23,9 +30,9 @@ const _orbGeos = {
   },
   target: {
     shell:        new THREE.SphereGeometry(0.27, 28, 20),          // larger smooth gem for target
-    innerCore:    new THREE.SphereGeometry(0.15, 16, 12),
+    innerCore:    crystal(0.185),
     innerGlow:    new THREE.SphereGeometry(0.40, 24, 18),
-    core:         createParityMobiusGeometry(0.30, 0.10),                           // Möbius strip, antipodal color
+    core:         createParityMobiusGeometry(0.30, 0.115),                           // Möbius strip in the tile’s color
     ringA:        new THREE.TorusGeometry(0.460, 0.015, 8, 24),
     ringB:        new THREE.TorusGeometry(0.460 * 0.92, 0.012, 8, 24),
     ringC:        new THREE.TorusGeometry(0.460 * 1.08, 0.010, 8, 24),

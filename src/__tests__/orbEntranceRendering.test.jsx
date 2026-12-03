@@ -6,6 +6,10 @@ import ParityOrbs from '../worm/ParityOrb.jsx';
 import { PARITY_ORB_GEOMETRIES } from '../worm/parityOrbGeometries.js';
 import { getSegmentWorldPos } from '../worm/wormLogic.js';
 import { useGameStore } from '../hooks/useGameStore.js';
+import { setReducedMotionSetting } from '../utils/device.js';
+import { liveCubies } from '../worm/liveCubies.js';
+import { SURFACE_OFFSET } from '../utils/constants.js';
+import { ORB_HOVER } from '../worm/orbHop.js';
 import { holdOrbEntrance, setOrbEntranceClock, releaseOrbEntrance, orbWaveReach, orbWaveStart } from '../worm/orbEntrance.js';
 
 extend(THREE);
@@ -93,6 +97,58 @@ it('holds a run\'s orbs off the board, warms them once, and raises them nearest-
     releaseOrbEntrance();
     await act(async () => root.unmount());
     useGameStore.setState({ showAntipodalPiP: previous.showAntipodalPiP, wormPaused: previous.wormPaused });
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
+it('hops along a turning tile’s normal and returns to steady hover with reduced motion', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const previous = useGameStore.getState().showAntipodalPiP;
+  const oldLive = { ...liveCubies };
+  useGameStore.setState({ showAntipodalPiP: true });
+  const canvas = document.createElement('canvas');
+  const gl = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn(), domElement: canvas,
+    xr: { addEventListener: vi.fn(), removeEventListener: vi.fn() }, shadowMap: {},
+    renderLists: { dispose: vi.fn() }, forceContextLoss: vi.fn() };
+  const root = createRoot(canvas);
+  root.configure({ gl, frameloop: 'never', size: { width: 800, height: 600 } });
+  const orb = Object.freeze({ x: 0, y: 0, z: 2, dirKey: 'PZ', spawnId: 'hop', color: '#ff0000', antipodalColor: '#ff7a00' });
+  const tile = new THREE.Object3D();
+  tile.position.set(2, 3, 4);
+  tile.rotateY(Math.PI / 4);
+  liveCubies.size = 3; liveCubies.refs = [null, null, tile];
+  const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(tile.quaternion);
+  try {
+    let store, frame = 0;
+    await act(async () => { store = root.render(<ParityOrbs size={3} orbs={[orb]} />).getState(); });
+    const advance = () => store.advance(++frame / 60);
+    for (let i = 0; i < 120; i++) advance();
+    let group;
+    store.scene.traverse(o => { if (o.geometry === PARITY_ORB_GEOMETRIES.normal.shell) group = o.parent; });
+    expect(group).toBeDefined();
+    expect(new THREE.Vector3(0, 1, 0).applyQuaternion(group.quaternion).distanceTo(normal)).toBeLessThan(1e-6);
+
+    const offsets = [];
+    for (let i = 0; i < 60; i++) {
+      advance();
+      const movement = group.position.clone().sub(tile.position);
+      expect(movement.clone().cross(normal).length()).toBeLessThan(1e-6);
+      offsets.push(movement.dot(normal) - SURFACE_OFFSET);
+    }
+    expect(Math.max(...offsets) - Math.min(...offsets)).toBeGreaterThan(0.28);
+
+    setReducedMotionSetting(true);
+    advance();
+    expect(group.position.clone().sub(tile.position).dot(normal)).toBeCloseTo(SURFACE_OFFSET + ORB_HOVER);
+    expect(group.scale.toArray()).toEqual([1, 1, 1]);
+    const steady = group.position.clone();
+    for (let i = 0; i < 60; i++) advance();
+    expect(group.position.equals(steady)).toBe(true);
+  } finally {
+    setReducedMotionSetting(false);
+    Object.assign(liveCubies, oldLive);
+    await act(async () => root.unmount());
+    useGameStore.setState({ showAntipodalPiP: previous });
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   }
 });

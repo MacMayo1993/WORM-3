@@ -15,11 +15,11 @@ export function orbColorRoles(faceColor, antipodalColor) {
 // the glass thickens there, so a smaller orb still reads crisply against any tile
 // and from the far chase camera. One shared program for every shell (fixed cache
 // key); orbReveal chains its dissolve on top of this patch.
-export const ORB_RIM_STRENGTH = 1.35;
+export const ORB_RIM_STRENGTH = 1.62;
 function addOrbRim(material) {
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  float orbRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);
+  float orbRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.1);
   totalEmissiveRadiance += emissive * orbRim * ${ORB_RIM_STRENGTH.toFixed(2)};
   diffuseColor.a = mix(diffuseColor.a, 1.0, orbRim * 0.55);`);
   };
@@ -42,13 +42,13 @@ export function getOrbMaterials(gemColor, bandColor, isTarget, elevated = false,
       color: gemColor, emissive: gemColor, emissiveIntensity: isTarget ? 0.85 : 0.6,
       metalness: 0, roughness: 0.06, iridescence: 1, iridescenceIOR: 1.4,
       clearcoat: 1, clearcoatRoughness: 0.08,
-      transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false
+      transparent: true, opacity: 0.63, depthWrite: false, toneMapped: false
     })),
     innerCore: new THREE.MeshStandardMaterial({
-      color: gemColor, emissive: gemColor, emissiveIntensity: isTarget ? 2.6 : 2.0,
-      metalness: 0, roughness: 0.1, toneMapped: false
+      color: gemColor, emissive: gemColor, emissiveIntensity: isTarget ? 1.7 : 1.3,
+      metalness: 0.08, roughness: 0.22, toneMapped: false
     }),
-    innerGlow: basic(gemColor, 0.18, { blending: THREE.AdditiveBlending, side: THREE.BackSide }),
+    innerGlow: basic(gemColor, 0.14, { blending: THREE.AdditiveBlending, side: THREE.BackSide }),
     // Great-circle parity halo — a smooth glowing ring in place of the old
     // wireframe octahedron. Additive so it reads as light, not a hard frame.
     // Linear RGB and opacity live in the merged cage's RGBA vertex attribute;
@@ -68,8 +68,8 @@ export function getOrbMaterials(gemColor, bandColor, isTarget, elevated = false,
       blending: THREE.AdditiveBlending, depthWrite: false
     }),
     reduced: new THREE.MeshStandardMaterial({
-      color: gemColor, emissive: gemColor, emissiveIntensity: 1.4,
-      roughness: 0.18, metalness: 0.05, toneMapped: false
+      color: gemColor, emissive: gemColor, emissiveIntensity: 1.15,
+      roughness: 0.16, metalness: 0.05, toneMapped: false
     })
   };
   _orbMatCache.set(key, set);
