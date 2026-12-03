@@ -184,13 +184,16 @@ it('keeps six-level saves and claims intact, resumes at seven, and carries chapt
 const head = { x: 0, y: 0, z: 4, dirKey: 'PZ' };
 const player = () => ({ head, heading: 'up', position: surfacePose(head, head, 0, 5).position,
   phase: 'active', alive: true, healed: 6, protected: true, elementT: 0 });
-function tickCombat(c, p, count, goal = 6) { for (let i = 0; i < count; i++) stepStoryCombat(c, .05, p, goal); }
-it('offers all enemy types after all tunnels close; only real kills count and no prototype win fires', () => {
+const flippedPair = [{ tunnel: { pairId: 'practice', entry: { ...head, y: 3 }, exit: { x: 4, y: 1, z: 0, dirKey: 'NZ' } } }];
+function tickCombat(c, p, count, goal = 6, tunnels = flippedPair) {
+  for (let i = 0; i < count; i++) stepStoryCombat(c, .05, p, goal, tunnels);
+}
+it('offers all enemy types from a live mouth; only real kills count and no arena win fires', () => {
   const c = makeStoryCombat(5), p = player();
   for (const type of ['crawler', 'scout', 'brute']) {
     c.quiet = 0; tickCombat(c, p, 1); expect(c.warning).toBe(2.5);
     tickCombat(c, p, 51); expect(c.enemies[0].type).toBe(type);
-    // The authored rift lies straight ahead. Real surface shots defeat the enemy.
+    // The flipped mouth lies straight ahead. Real surface shots defeat the enemy.
     c.enemies[0].freeze = 15; c.fireHeld = true;
     tickCombat(c, p, 120);
     expect(c.killsByType[type]).toBe(1); expect(c.encounter).toBe(false);

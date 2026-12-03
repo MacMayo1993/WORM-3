@@ -6,7 +6,7 @@ import { useWormCrawler } from '../worm/useWormCrawler.js';
 import { WORM_DEMO_LESSONS, newWormDemo } from '../game/wormDemoLessons.js';
 import { makeCubies } from '../game/cubeState.js';
 import { resetLiveRotation } from '../worm/liveRotation.js';
-import { combatBridge } from '../worm/combat/portalCombat.js';
+import { combatBridge, isFlippedEnemySource } from '../worm/combat/portalCombat.js';
 import WormCrawlerHUD from '../worm/WormCrawlerHUD.jsx';
 import { setWormTurnCallback } from '../worm/wormTurnBridge.js';
 vi.mock('../utils/feel.js', async original => ({ ...(await original()), feel: vi.fn(), stopFeel: vi.fn(), resumeFeel: vi.fn(), setFeelEnabled: vi.fn() }));
@@ -39,6 +39,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); delete globalThis.IS
 it.each(['combat', 'combat-elements'])('plays %s with live movement, shots and outcome completion', id => {
   lesson(id);
   expect(combatBridge.current.enemies).toHaveLength(1);
+  expect(isFlippedEnemySource(state().cubies, combatBridge.current.enemies[0].tile)).toBe(true);
   expect(host.querySelector('[aria-label^="Fire parity shot"]')).not.toBeNull();
   expect(state().demoWormComplete).toBe(false);
   act(() => state().startWormDemoLesson()); frame();

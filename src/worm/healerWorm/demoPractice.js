@@ -10,7 +10,7 @@ import { BODY_BALL_SPACING, BASE_TAIL_LENGTH, ORB_SEGMENT_GROWTH } from './const
 import { BODY_JUMP_PATH, seedPracticeBody, trackPracticeBodyJump } from './bodyJumpPractice.js';
 import { bodyCoverageCount } from './bodyCoverage.js';
 import { stageDemoSignature, readDemoSignature } from './demoSignatures.js';
-import { readDemoCombat } from '../combat/demoCombat.js';
+import { demoCombatMouth, isDemoCombatLesson, readDemoCombat } from '../combat/demoCombat.js';
 import { SPECIAL_TYPES } from './specialDefs.js';
 import { isViewPower } from './viewPowerups.js';
 import { getFusion } from './elementalFusion.js';
@@ -48,6 +48,10 @@ export function stageWormPractice(sim, size, lesson, orbColor = face => FACE_COL
       .map(([x, y]) => makeGrowthOrb({ x, y, z: size - 1, dirKey: 'PZ' }, { respawn: false }));
   }
   let cubies = makeCubies(size);
+  if (isDemoCombatLesson(lessonId)) {
+    const mouth = demoCombatMouth(size, sim.pos);
+    cubies = flipStickerPair(cubies, size, mouth.x, mouth.y, mouth.z, mouth.dirKey, buildManifoldGridMap(cubies, size));
+  }
   if (portal || lessonId === 'surround') {
     cubies = flipStickerPair(cubies, size, target.x, target.y, target.z, target.dirKey, buildManifoldGridMap(cubies, size));
   }

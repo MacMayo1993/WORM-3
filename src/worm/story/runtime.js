@@ -242,6 +242,7 @@ export function stageStory(sim, size, level) {
   const chainHeals = !!level.mechanics?.multiHeals;
   const practice = { ...base, pendingMouths, retryMouths: mouthKeys.slice(0, 2), tunnelGoals, chainHeals, orbTargets, orbRefillDelay: STORY_ORB_REFILL_INTERVAL,
     healTarget: ['collector', 'restore', 'mastery'].includes(level.kind) ? level.target : null,
+    killTarget: level.mechanics?.kills ?? 0,
     traversalTarget: level.kind === 'tunnel' ? level.target : null,
     elapsed: 0, peakLength: Math.floor(sim.tailLength), powerDelay: STORY_POWER_OPENING_DELAY, elementSupplyDelay: STORY_POWER_OPENING_DELAY, elementSupplyCursor: 0, powerHint: null, lastPower: null, lastElementCompanion: null,
     cuts: 0, wasCut: false, airborne: false, crossedThisJump: false, exploding: false,
@@ -367,9 +368,12 @@ export function replenishStoryTunnel(sim, practice, state, size, activeCount = g
   // stop the level supplying tunnels at all. Its mouths stay flipped, so openPair
   // below never reopens them; a surround mends them.
   const open = Math.max(0, activeCount - sim.voidTunnelKeys.size);
+  const combat = sim.combat;
+  const needsEnemyMouth = open === 0 && !sim.tunnelPassages.length &&
+    combat?.story && combat.kills < practice.killTarget && !combat.encounter && combat.quiet <= 0;
   if (storyTunnelSupplyComplete(sim, practice)) {
     if (practice.pendingMouths?.length) practice.pendingMouths.length = 0;
-    return null;
+    if (!needsEnemyMouth) return null;
   }
   if (!sim.alive || state.wormPaused || sim.phase !== 'crawling' || storyTunnelPassagesBlock(sim, practice) ||
       sim.healPauseT > 0 || sim.cutFocusT > 0 || sim.jumpRescueHeld || sim.elementalFocusT > 0 ||
@@ -388,7 +392,7 @@ export function replenishStoryTunnel(sim, practice, state, size, activeCount = g
   const needsTraversal = practice.traversalTarget != null && practice.tunnels.size < practice.traversalTarget;
   const needsSupply = (practice.healTarget != null && sim.healed < practice.healTarget) || needsTraversal ||
     Object.entries(practice.tunnelGoals ?? {}).some(([key, target]) => (practice.mechanics[key] ?? 0) < target);
-  if (!practice.pendingMouths?.length && !needsSupply) return null;
+  if (!practice.pendingMouths?.length && !needsSupply && !needsEnemyMouth) return null;
   if (!practice.pendingMouths?.length && open === 0 && sim.tunnelPassages.length) return null;
   const map = buildManifoldGridMap(state.cubies, size);
   const occupied = new Set([...sim.powerups, ...sim.specials].map(tileKey));
@@ -410,6 +414,14 @@ export function replenishStoryTunnel(sim, practice, state, size, activeCount = g
     if (!canFlipStickerPair(state.cubies, size, pos.x, pos.y, pos.z, pos.dirKey, map)) return null;
     return flipStickerPair(state.cubies,size,pos.x,pos.y,pos.z,pos.dirKey,map);
   };
+  if (needsEnemyMouth) {
+    const head = sim.pos;
+    for (const tile of getAllSurfaceTiles(size)) {
+      if (tile.dirKey !== head.dirKey || Math.hypot(tile.x-head.x, tile.y-head.y, tile.z-head.z) < 2) continue;
+      const cubies = openPair(tile);
+      if (cubies) return cubies;
+    }
+  }
   for (let i=0; i<(practice.pendingMouths?.length ?? 0); i++) {
     const pos = findStickerByStableKey(state.cubies,size,practice.pendingMouths[i],map);
     const cubies = openPair(pos);

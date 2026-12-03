@@ -1,30 +1,35 @@
-import { makeAmbientCombat, stepAmbientCombat } from '../combat/ambientCombat.js';
-import { makeEnemy, stepCombat, COMBAT } from '../combat/portalCombat.js';
-import { getAllSurfaceTiles } from '../healerWorm/surfaceTiles.js';
+import { makeAmbientCombat, retreatAmbientEncounter, stepAmbientCombat } from '../combat/ambientCombat.js';
+import { combatKey, makeEnemy, stepCombat, COMBAT } from '../combat/portalCombat.js';
+
+const QUIET = 6;
+const safeMouth = (tile, player) => !player.aimBlocked && tile.dirKey === player.head.dirKey &&
+  Math.hypot(tile.x-player.head.x, tile.y-player.head.y, tile.z-player.head.z) >= 2;
 
 export function makeStoryCombat(size) {
-  return Object.assign(makeAmbientCombat(size), { story: true, quiet: 6 });
+  return Object.assign(makeAmbientCombat(size), { story: true, quiet: QUIET });
 }
-// Dedicated enemy rifts remain available after healing the traversable tunnels.
-// Use the same aim, surface projectiles, shields, element effects and retreat
-// transaction as Free Play; Story alone owns the finish/reward conditions.
-export function stepStoryCombat(c, delta, player, goal, onHit) {
+
+// The director accepts only live flipped pairs from the committed-board snapshot.
+// Story's tunnel supply opens a replacement pair if healing leaves none.
+export function stepStoryCombat(c, delta, player, goal, tunnels, onHit) {
   const dt = Math.max(0, Math.min(delta, 0.05));
   if (!c.encounter) {
-    // Reuse ambient upkeep (healing shields, clocks, pause/death gates).
     stepAmbientCombat(c, dt, player, [], onHit);
     if (player.blocked || player.alive === false || player.phase !== 'active' || player.rotating || player.hazardBusy || c.health <= 0 || c.quiet > 0 || c.kills >= goal) return;
-    const tile = getAllSurfaceTiles(c.size).find(t => t.dirKey === player.head.dirKey &&
-      Math.hypot(t.x-player.head.x,t.y-player.head.y,t.z-player.head.z) >= 3);
-    if (!tile) return;
-    c.portal = { ...tile }; c.portalOpen = true; c.encounter = true;
-    c.warning = 2.5; c.remaining = 22; c.ammo = COMBAT.magazine;
-    c.notice = 'Enemy rift · Face the enemy and fire'; c.noticeT = 4;
+    for (const { tunnel } of tunnels) {
+      const mouth = [tunnel.entry, tunnel.exit].find(tile => safeMouth(tile, player));
+      if (!mouth) continue;
+      c.portal = { ...mouth }; c.sourceId = tunnel.pairId; c.portalOpen = true; c.encounter = true;
+      c.warning = 2.5; c.remaining = 22; c.ammo = COMBAT.magazine;
+      c.notice = 'Flipped tile stirring · Face the enemy and fire'; c.noticeT = 4;
+      break;
+    }
     return;
   }
-  if (player.rotating || player.alive === false || player.phase !== 'active') {
-    // Missing source deliberately invokes the existing cleanup transaction.
-    stepAmbientCombat(c, 0, player, [], onHit); c.quiet = 6; return;
+  const source = tunnels.find(({ tunnel }) => tunnel.pairId === c.sourceId)?.tunnel;
+  const mouthStillOpen = source && [source.entry, source.exit].some(tile => combatKey(tile) === combatKey(c.portal));
+  if (!mouthStillOpen || player.rotating || player.alive === false || player.phase !== 'active') {
+    retreatAmbientEncounter(c); c.quiet = QUIET; return;
   }
   if (player.blocked) { c.fireHeld = false; c.fireRequested = false; return; }
   c.noticeT = Math.max(0, c.noticeT - dt);
@@ -33,8 +38,8 @@ export function stepStoryCombat(c, delta, player, goal, onHit) {
   if (c.warning > 0) {
     c.warning = Math.max(0, c.warning - dt);
     if (c.warning === 0) {
-      if (c.portal.dirKey !== player.head.dirKey || Math.hypot(c.portal.x-player.head.x,c.portal.y-player.head.y,c.portal.z-player.head.z) < 2) {
-        stepAmbientCombat(c, 0, { ...player, blocked: true }, [], onHit); c.quiet = 3; return;
+      if (!safeMouth(c.portal, player)) {
+        retreatAmbientEncounter(c); c.quiet = 3; return;
       }
       c.enemies = [makeEnemy(c, ['crawler', 'scout', 'brute'][c.kills % 3])];
       c.encounters++;
@@ -46,7 +51,7 @@ export function stepStoryCombat(c, delta, player, goal, onHit) {
   stepCombat(c, dt, { ...player, portalOpen: true, canFinish: false }, health => { touched = true; onHit?.(health); });
   c.remaining -= dt;
   if (touched || c.enemies.length === 0 || c.remaining <= 0) {
-    stepAmbientCombat(c, 0, { ...player, blocked: true }, [], onHit);
-    c.quiet = 6;
+    retreatAmbientEncounter(c, touched || c.enemies.length === 0);
+    c.quiet = QUIET;
   }
 }

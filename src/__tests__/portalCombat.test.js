@@ -53,6 +53,15 @@ describe('portal combat encounters',()=>{
     ticks(c,p,3);expect(c.enemies).toHaveLength(1);expect(c.enemies[0].emerging).toBeGreaterThan(0);
     ticks(c,p,500);expect(c.enemies).toHaveLength(2);
   });
+  it('does not spawn or credit arena victory when the underlying tile is unflipped',()=>{
+    const c=makeCombat(5,tile());c.started=true;
+    const p={...player(tile(0,0)),protected:true};
+    ticks(c,{...p,portalSpawnOpen:false},250);
+    expect(c.enemies).toHaveLength(0);
+    expect(c.won).toBe(false);
+    ticks(c,{...p,portalSpawnOpen:true},52);
+    expect(c.enemies[0]?.tile).toEqual(c.portal);
+  });
   it('assists a forward shot, defeats a crawler and leaves a collectible drop',()=>{
     const c=arena();enemy(c);const p=player();p.protected=true;
     expect(acquireTarget(c,p.head,p.heading,p.position)).toBe(c.enemies[0]);
