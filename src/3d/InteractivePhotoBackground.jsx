@@ -14,7 +14,7 @@
 // without touching the rest of the render pipeline.
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BackSide, RepeatWrapping } from 'three';
+import { BackSide, SphereGeometry } from 'three';
 import useOptionalEnvironment from './useOptionalEnvironment.js';
 import SafeEnvironment from './SafeEnvironment.jsx';
 import { menuLeanInto } from '../components/menus/menuPointer.js';
@@ -24,23 +24,17 @@ function PanoramaSky({ texture, rotationSpeed, intensity, visible, parallax }) {
   const meshRef = useRef();
   const drift = useRef({ yaw: 0, x: 0, y: 0, target: { x: 0, y: 0 } });
 
-  // Viewed from the inside (BackSide) an equirectangular texture is mirrored, so
-  // flip U on a clone. Cloning keeps the shared environment map (used for
-  // reflections) untouched — mutating the cached texture would skew those too.
-  const skyTexture = useMemo(() => {
-    const clone = texture.clone();
-    clone.wrapS = RepeatWrapping;
-    clone.repeat.x = -1;
-    clone.offset.x = 1;
-    clone.needsUpdate = true;
-    return clone;
-  }, [texture]);
-
-  // The clone carries its own GPU upload — the source texture's cache entry does
-  // not cover it — so switching backgrounds leaks a full panorama's worth of
-  // texture memory unless the outgoing clone is disposed. The source stays alive
-  // in the shared optional-environment resource and is not ours to free.
-  useEffect(() => () => skyTexture.dispose(), [skyTexture]);
+  // Viewed from the inside (BackSide) an equirectangular image is mirrored, so
+  // the sphere's own U runs backwards. Flipping the geometry rather than a
+  // clone of the texture keeps the panorama one GPU upload: the clone was a
+  // second 64 MB upload, made while the loading cover played.
+  const skyGeometry = useMemo(() => {
+    const geometry = new SphereGeometry(100, 64, 40);
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+    return geometry;
+  }, []);
+  useEffect(() => () => skyGeometry.dispose(), [skyGeometry]);
 
   useFrame((state, delta) => {
     const mesh = meshRef.current;
@@ -63,12 +57,11 @@ function PanoramaSky({ texture, rotationSpeed, intensity, visible, parallax }) {
   });
 
   return (
-    <mesh ref={meshRef} visible={visible} frustumCulled={false} renderOrder={-1}>
-      <sphereGeometry args={[100, 64, 40]} />
+    <mesh ref={meshRef} geometry={skyGeometry} visible={visible} frustumCulled={false} renderOrder={-1}>
       {/* meshBasicMaterial = map.rgb * color, so a scalar colour reproduces the
           drei background's `backgroundIntensity` multiply. depthWrite off keeps
           the skybox from ever occluding the scene. */}
-      <meshBasicMaterial map={skyTexture} side={BackSide} depthWrite={false} color={[intensity, intensity, intensity]} />
+      <meshBasicMaterial map={texture} side={BackSide} depthWrite={false} color={[intensity, intensity, intensity]} />
     </mesh>
   );
 }

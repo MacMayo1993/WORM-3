@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DataTexture, DefaultLoadingManager, EquirectangularReflectionMapping, LinearFilter, LinearSRGBColorSpace } from 'three';
 import { RGBELoader, EXRLoader } from 'three-stdlib';
-import { environmentExtension } from '../workers/environmentDecode.js';
+import { environmentExtension, reflectionData } from '../workers/environmentDecode.js';
 
 // drei's suspending loader is not used for optional scenery: a failed
 // useLoader request is rethrown during rendering, which reports a browser error
@@ -23,11 +23,23 @@ export const presetUrl = preset => {
 };
 const resources = new Map();
 
+// A wide panorama's reflections come from a small copy of it (REFLECTION_WIDTH
+// in environmentDecode.js), kept beside the texture the sky draws.
+const reflectionMaps = new WeakMap();
+/** The map to light and reflect with for a loaded panorama: its small copy, or itself. */
+export const reflectionMapOf = texture => reflectionMaps.get(texture) ?? texture;
+
 function loadOnMainThread(url) {
   const extension = environmentExtension(url);
   const Loader = extension === 'hdr' ? RGBELoader : extension === 'exr' ? EXRLoader : null;
   if (!Loader) return Promise.reject(new Error(`Unsupported environment file: ${url}`));
-  return new Loader().loadAsync(url);
+  return new Loader().loadAsync(url).then(texture => {
+    const image = texture?.image;
+    const reflection = image?.data && reflectionData({ width: image.width, height: image.height, data: image.data,
+      format: texture.format, type: texture.type, flipY: texture.flipY });
+    if (reflection) reflectionMaps.set(texture, environmentTexture(reflection));
+    return texture;
+  });
 }
 
 // Decoding a DWAA panorama took about two seconds of a phone's main thread and
@@ -59,7 +71,7 @@ function startWorker() {
       decoder.jobs.delete(data.id);
       if (!decoder.jobs.size) decoder.idle = setTimeout(() => stopWorker(false), WORKER_IDLE_MS);
       if (data.error) job.reject(new Error(data.error));
-      else job.resolve(data.texData);
+      else job.resolve(data.texData, data.reflection);
     };
     worker.onerror = event => {
       event?.preventDefault?.();
@@ -95,7 +107,12 @@ export function loadEnvironment(url) {
     const id = ++decoder.next;
     clearTimeout(decoder.idle);
     decoder.jobs.set(id, {
-      resolve: texData => { manager.itemEnd(url); resolve(environmentTexture(texData)); },
+      resolve: (texData, reflection) => {
+        manager.itemEnd(url);
+        const texture = environmentTexture(texData);
+        if (reflection) reflectionMaps.set(texture, environmentTexture(reflection));
+        resolve(texture);
+      },
       reject: error => { manager.itemError(url); manager.itemEnd(url); reject(error); },
       // Start the main-thread load before ending this item, so the count never
       // touches zero and lifts the cover early.
@@ -107,15 +124,22 @@ export function loadEnvironment(url) {
   });
 }
 
+function disposeEnvironment(texture) {
+  reflectionMaps.get(texture)?.dispose();
+  texture.dispose();
+}
+
 function acquire(url) {
   let resource = resources.get(url);
   if (!resource) {
     resource = { users: 0, texture: null, disposed: false, releaseTimer: null };
     resources.set(url, resource);
     resource.promise = Promise.resolve().then(() => loadEnvironment(url)).then(texture => {
-      if (resource.disposed) { texture.dispose(); return null; }
-      texture.mapping = EquirectangularReflectionMapping;
-      texture.colorSpace = LinearSRGBColorSpace;
+      if (resource.disposed) { disposeEnvironment(texture); return null; }
+      for (const map of new Set([texture, reflectionMapOf(texture)])) {
+        map.mapping = EquirectangularReflectionMapping;
+        map.colorSpace = LinearSRGBColorSpace;
+      }
       resource.texture = texture;
       return texture;
     }).catch(error => {
@@ -137,7 +161,7 @@ function release(url, resource) {
   // Otherwise dispose once the last reflection/panorama consumer is gone.
   resource.releaseTimer = setTimeout(() => {
     resource.disposed = true;
-    resource.texture?.dispose();
+    if (resource.texture) disposeEnvironment(resource.texture);
     resources.delete(url);
   }, 0);
 }
