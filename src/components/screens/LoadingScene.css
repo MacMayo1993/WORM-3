@@ -8,7 +8,7 @@
  *    compositor and keeps moving while heavy chunks/EXR maps decode on the main
  *    thread. No WebGL: that would collide with the app's single R3F <Canvas>.
  *  - It is the opening's cube (IntroScene): black plastic cubies, glossy classic
- *    stickers (colours injected from constants.js), a top layer that twists, and
+ *    stickers (colours injected from constants.js), held at one angle (it never rotates), and
  *    the sticker flip wave to antipodal colours.
  *  - The portals are LoadingPortal's canvases; the `.wl-well`s mark where they
  *    are, so the fall, the shadow and the ripple here line up with them.
@@ -24,7 +24,7 @@
  * The cover is also a toy (loadingPlay.js): holding anywhere dives (`wl-warp`
  * on the scene: every animation in it plays faster together, the cube
  * stretches, the airflow lengthens and speed lines close in round the shaft),
- * a tap spins the cube (`.wl-spin`), and MOBI sits at the foot of the cover with
+ * a tap rings both portals, and MOBI sits at the foot of the cover with
  * a loop count, cycling through gameplay tips.
  *
  * The cube never waits on the main thread: it falls from the first paint, and
@@ -34,9 +34,9 @@
  * canvases fade in over them. The canvases read their clock from the fall
  * itself, so they start in step with the cube however late they start.
  *
- * Over four falls (--wl-cycle) the top layer gives two half twists, each while
- * the cube is in the open (16.5% and 66.5% of the cycle), and the flip wave
- * turns the stickers antipodal (40.6%) and back (90.6%).
+ * The cube falls straight, at a fixed angle: it never rotates (a turning cube
+ * stuttered on phones). Over four falls (--wl-cycle) the flip wave turns the
+ * stickers antipodal (40.6%) and back (90.6%).
  */
 
 .wl-scene {
@@ -208,28 +208,11 @@
   animation-delay: calc(var(--wl-beat) - var(--wl-start-phase));
 }
 
-/* The viewer's lean (loadingPlay.js writes its `rotate`). It sits outside the
-   cube so a lean never touches an element with a running animation. */
-.wl-tilt {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-
 .wl-cube {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
   transform: rotateX(-24deg) rotateY(var(--wl-yaw));
-  animation: wl-sway 10s ease-in-out -5s infinite alternate;
-}
-
-/* Inside the cube's own frame, so a kick spins it about its vertical axis and
-   it keeps facing the viewer at the same tilt. */
-.wl-spin {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
 }
 
 /* === The dive: stretched by speed, the air rushing past === */
@@ -278,12 +261,8 @@
   transition-duration: 0.25s, 0.35s;
 }
 
-@keyframes wl-sway {
-  from { transform: rotateX(-22deg) rotateY(calc(var(--wl-yaw) - 7deg)); }
-  to { transform: rotateX(-26deg) rotateY(calc(var(--wl-yaw) + 7deg)); }
-}
-
-/* === Layers: the top one gives a half twist every other fall === */
+/* === Layers: the cube never rotates as it falls (a turning cube stuttered on
+   phones); only its stickers flip === */
 .wl-layer {
   position: absolute;
   inset: 0;
@@ -292,7 +271,6 @@
 
 .wl-layer-top {
   transform: translateY(calc(var(--wl-c) * -1));
-  animation: wl-twist var(--wl-cycle) infinite both;
 }
 
 .wl-layer-bottom {
@@ -300,16 +278,6 @@
 }
 
 /* It turns in the open, overshoots and clacks home. */
-@keyframes wl-twist {
-  0%, 16.46% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(0deg); animation-timing-function: ease-in-out; }
-  22.71% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(185deg); animation-timing-function: ease-out; }
-  23.96% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(177deg); animation-timing-function: ease-in-out; }
-  25.63%, 66.46% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(180deg); animation-timing-function: ease-in-out; }
-  72.71% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(365deg); animation-timing-function: ease-out; }
-  73.96% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(357deg); animation-timing-function: ease-in-out; }
-  75.63%, 100% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(360deg); }
-}
-
 /* === Faces: each one painted image (loadingCube.js), two layers a face ===
    Every element in a CSS 3D context is a composited layer that a phone sorts and
    redraws each frame, so a face is not a grid of sticker elements: its backing
@@ -332,10 +300,10 @@
   height: 100%;
 }
 
-.wl-front { transform: translateZ(var(--wl-half)); --wl-shade-far: 0.34; }
-.wl-right { transform: rotateY(90deg) translateZ(var(--wl-half)); --wl-shade: 0.16; --wl-shade-far: 0.26; }
-.wl-back { transform: rotateY(180deg) translateZ(var(--wl-half)); --wl-shade: 0.34; --wl-shade-far: 0; }
-.wl-left { transform: rotateY(-90deg) translateZ(var(--wl-half)); --wl-shade: 0.26; --wl-shade-far: 0.16; }
+.wl-front { transform: translateZ(var(--wl-half)); }
+.wl-right { transform: rotateY(90deg) translateZ(var(--wl-half)); }
+.wl-back { transform: rotateY(180deg) translateZ(var(--wl-half)); }
+.wl-left { transform: rotateY(-90deg) translateZ(var(--wl-half)); }
 .wl-top { transform: rotateX(90deg) translateZ(calc(var(--wl-c) / 2)); }
 
 /* The face in its own colours. It squeezes shut onto its middle line to flip
@@ -356,28 +324,6 @@
   0%, 40.63% { transform: translateZ(0.5px) scaleY(1); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.4); }
   42.81%, 90.63% { transform: translateZ(0.5px) scaleY(0); animation-timing-function: cubic-bezier(0.15, 0.6, 0.45, 1); }
   92.81%, 100% { transform: translateZ(0.5px) scaleY(1); }
-}
-
-/* The top layer's strips carry their shade round with each half turn: a strip
-   swaps its light for that of the face opposite, and back. (Every other face
-   has its shade painted in.) */
-.wl-layer-top > .wl-face:not(.wl-cap)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: #000;
-  opacity: var(--wl-shade, 0);
-  transform: translateZ(1px);
-  backface-visibility: hidden;
-  pointer-events: none;
-  animation: wl-shade-turn var(--wl-cycle) infinite both;
-}
-
-@keyframes wl-shade-turn {
-  0%, 16.46% { opacity: var(--wl-shade, 0); animation-timing-function: ease-in-out; }
-  22.71%, 66.46% { opacity: var(--wl-shade-far, 0); animation-timing-function: ease-in-out; }
-  72.71%, 100% { opacity: var(--wl-shade, 0); }
 }
 
 /* The cube's shadow in the funnel: gone while the cube is inside the portals,

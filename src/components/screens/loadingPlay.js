@@ -1,5 +1,5 @@
 // The loading cover as something to play with: hold anywhere to dive faster,
-// tap to kick the cube into a spin and ring both portals, and MOBI keeps you
+// tap to ring both portals (the cube never spins), and MOBI keeps you
 // company with a line every couple of loops and a count of how many you've made.
 //
 // The view tilts too: the mouse (or a finger held on the cover, or a phone's own
@@ -18,7 +18,7 @@ import { passes } from './loadingWormhole.js';
 /** The dive: how fast it goes and how quickly it comes on and lets go (seconds). */
 export const WARP = { rate: 2.6, rise: 0.35, fall: 0.55, step: 0.2 };
 /** A kick's flare decays over `decay` seconds of fall and adds `spin` radians to the vortex. */
-export const KICK = { decay: 0.4, spin: 2.4, ring: 0.6, cubeMs: 900 };
+export const KICK = { decay: 0.4, spin: 2.4, ring: 0.6 };
 /** How long each portal takes to spring open as the cover arrives, and the floor's lag. */
 export const OPEN = { duration: 0.42, floorDelay: 0.1 };
 /**
@@ -32,12 +32,12 @@ export const HINT_MS = 3000;
 /**
  * The tilt: where the viewer leans, as -1…1 across and down the screen.
  * `near` px is how far the portals and cube slide (opposite the lean), `far` px
- * how far the paper does, `turn` degrees how far the cube turns at full lean
- * (across, then down), `lean` how far a throat shifts inside its mouth (in
+ * how far the paper does (the cube itself never turns), `lean` how far a
+ * throat shifts inside its mouth (in
  * mouth half-widths), `ease` the smoothing rate (1/s), and `degrees` the phone
  * tilt from its resting pose that counts as full lean.
  */
-export const TILT = { near: 16, far: 6, turn: [9, 6], lean: 0.16, ease: 7, degrees: 22, settle: 0.004, deadzone: 0.03 };
+export const TILT = { near: 16, far: 6, lean: 0.16, ease: 7, degrees: 22, settle: 0.004, deadzone: 0.03 };
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
@@ -101,18 +101,6 @@ export function orientationAim(beta, gamma, angle, base, out) {
   return out;
 }
 
-/**
- * The cube's turn for a lean, as a CSS `rotate` value: leaning right shows more
- * of its right side (a turn about the vertical), leaning down less of its top.
- */
-export function tiltRotate(x, y) {
-  const rx = y * TILT.turn[1];
-  const ry = -x * TILT.turn[0];
-  const deg = Math.hypot(rx, ry);
-  if (deg < 0.01) return '0 1 0 0deg';
-  return `${(rx / deg).toFixed(4)} ${(ry / deg).toFixed(4)} 0 ${deg.toFixed(3)}deg`;
-}
-
 /** The dive's 0–1 level after `dt` real seconds, rising while held and easing off when let go. */
 export function warpLevel(level, holding, dt) {
   return clamp01(level + (holding ? dt / WARP.rise : -dt / WARP.fall));
@@ -153,7 +141,7 @@ export function kickSpin(t, kickAt, base) {
 // player "partner" and never says "math"). The tips state real rules: each names
 // the mechanic it teaches, and the numbers are the game's own (dropped orbs last
 // DROPPED_ORB_LIFETIME, Ice runs the turn clock at coldSnapRate, and so on).
-export const MOBI_HINT = 'Hold anywhere to dive faster, partner. Tap to give it a spin.';
+export const MOBI_HINT = 'Hold anywhere to dive faster, partner. Tap to ring the portals.';
 export const MOBI_FIRST_DIVE = 'Wheee! I mean… ahem. Very professional.';
 export const MOBI_TIPS = [
   'Every tile has a twin straight through the middle. Flip one and its twin flips too.',
@@ -248,7 +236,6 @@ const LINE_IN = [
   { opacity: 0, transform: 'translateY(5px)' },
   { opacity: 1, transform: 'none' }
 ];
-const SPIN = [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(360deg)' }];
 const CLOCK = [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }];
 const NAME = { tip: 'MOBI · TIP', hint: 'MOBI', say: 'MOBI' };
 
@@ -281,8 +268,6 @@ export function createLoadingPlay({ scene, layers = [], veil, line, badge, name,
   // What the tilt is easing toward: a pointer while one is aiming, else the phone.
   const pointer = { x: 0, y: 0, active: false };
   const motion = { x: 0, y: 0, active: false };
-  // The lean turns each cube's tilt wrapper, which runs no animation of its own.
-  const cubes = Array.from(scene?.querySelectorAll?.('.wl-tilt') ?? []);
   let kickAt = null;
   let tilted = false;
   let kickPending = false;
@@ -329,12 +314,8 @@ export function createLoadingPlay({ scene, layers = [], veil, line, badge, name,
       scene.classList.add('wl-warp');
     }
     play.holding = true;
+    // A press rings the portals; the cube itself never rotates (it stuttered on phones).
     kickPending = true;
-    // Spin the cube and its twin together, about their own vertical axis.
-    for (const el of scene?.querySelectorAll?.('.wl-spin') ?? []) {
-      if (el.getAnimations?.().some((a) => a.playState === 'running')) continue;
-      el.animate?.(SPIN, { duration: KICK.cubeMs, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' });
-    }
     if (!dived) {
       dived = true;
       writeDived();
@@ -397,8 +378,6 @@ export function createLoadingPlay({ scene, layers = [], veil, line, badge, name,
       tilted = !settled;
       if (scene?.style)
         scene.style.transform = settled ? '' : `translate3d(${(-tx * TILT.near).toFixed(2)}px, ${(-ty * TILT.near).toFixed(2)}px, 0)`;
-      const turn = settled ? '' : tiltRotate(play.tiltX, play.tiltY);
-      for (const cube of cubes) cube.style.rotate = turn;
       play.tiltMoved = true;
     }
 

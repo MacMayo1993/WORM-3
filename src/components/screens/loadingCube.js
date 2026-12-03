@@ -1,12 +1,12 @@
 // The loading cube's layout: the opening's black-plastic Rubik's cube (IntroScene)
 // rebuilt from CSS 3D planes, so the loader never needs a WebGL context.
 //
-// The cube is three horizontal layers so the top one can twist on its own, as it
-// clacks home when the opening cube lands. Each layer carries its four side
-// strips (3 stickers each); the top layer adds its 3×3 cap, and the middle layer
-// a black plastic cap that shows where the twisting top uncovers it. The bottom
-// cap is left out: the cube is always seen from above, so it never faces the
-// viewer.
+// The cube is three horizontal layers, each carrying its four side strips (3
+// stickers each); the top layer adds its 3×3 cap. The bottom cap is left out:
+// the cube is always seen from above, so it never faces the viewer. It never
+// rotates as it falls (its top layer used to twist, and the cube swayed and
+// turned with a tap or the phone's tilt, which stuttered on phones): only its
+// stickers flip.
 //
 // Every face is ONE painted image (plastic, glossy stickers and its shade, an SVG
 // built here), not a grid of sticker elements: in a CSS 3D context each element is
@@ -30,15 +30,10 @@ const SIDES = {
   bottom: { id: 6, normal: [0, 1, 0], across: [1, 0, 0], down: [0, 0, -1] }
 };
 
-/**
- * How dark each face is under the light from the upper left (0 = fully lit).
- * Faces that never move are painted with their shade; the top layer's strips
- * carry theirs round with each half twist, so LoadingScene.css shades them live
- * (the same numbers, as `--wl-shade`).
- */
+/** How dark each face is under the light from the upper left (0 = fully lit), painted into its image. */
 export const SHADE = { front: 0, right: 0.16, back: 0.34, left: 0.26, top: 0, bottom: 0.4 };
 
-/** Side strips in the order the top layer carries them round: each twist moves a strip one place on. */
+/** The side strips, round the cube. */
 export const RING = ['front', 'right', 'back', 'left'];
 
 // The cube sits at this yaw (CSS rotateY, degrees): front on the left, right on the right.
@@ -125,12 +120,11 @@ export function faceImage({ cols = 3, rows = 1, color = null, shade = 0 }) {
 
 const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
-// `turns`: a strip of the twisting top layer, whose shade LoadingScene.css moves live.
-function face(side, row, cap = false, turns = false) {
+function face(side, row, cap = false) {
   const stickers = stickersFor(side, cap ? null : row);
   const color = SIDES[side].id;
   const antipode = ANTIPODAL_COLOR[color];
-  const size = { cols: 3, rows: cap ? 3 : 1, shade: turns ? 0 : SHADE[side] };
+  const size = { cols: 3, rows: cap ? 3 : 1, shade: SHADE[side] };
   return {
     side,
     cap,
@@ -144,12 +138,9 @@ function face(side, row, cap = false, turns = false) {
   };
 }
 
-/** The black plastic cap the middle layer shows where the twisting top uncovers it. */
-export const PLASTIC_CAP = faceImage({ rows: 3 });
-
 /** The three layers, top to bottom, with every face and sticker they carry. */
 export const LOADING_CUBE = [
-  { key: 'top', row: -1, faces: [...RING.map((s) => face(s, -1, false, true)), face('top', -1, true)], plastic: [] },
-  { key: 'mid', row: 0, faces: RING.map((s) => face(s, 0)), plastic: ['top'] },
-  { key: 'bottom', row: 1, faces: RING.map((s) => face(s, 1)), plastic: [] }
+  { key: 'top', row: -1, faces: [...RING.map((s) => face(s, -1)), face('top', -1, true)] },
+  { key: 'mid', row: 0, faces: RING.map((s) => face(s, 0)) },
+  { key: 'bottom', row: 1, faces: RING.map((s) => face(s, 1)) }
 ];
