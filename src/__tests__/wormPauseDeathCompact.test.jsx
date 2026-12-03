@@ -175,3 +175,22 @@ it('offers the guide beams by board size in free play, and Off / On in Story', (
     useGameStore.setState({ settings: before });
   }
 });
+
+it('turns the antipodal ghost off and on from the Settings page', () => {
+  const before = useGameStore.getState().settings;
+  const ghostKey = () => buttons().find((b) => b.previousSibling?.textContent === 'Ghost twin');
+  try {
+    act(() => root.render(<WormCrawlerHUD phase="crawling" wormAlive />));
+    act(() => host.querySelector('[aria-label="Pause"]').click());
+    act(() => key('Settings').click());
+    expect(ghostKey().getAttribute('aria-pressed')).toBe('true');
+    expect(ghostKey().textContent).toBe('Mirrors you opposite');
+    act(() => ghostKey().click());
+    expect(useGameStore.getState().settings.wormGhostTwin).toBe(false);
+    expect(ghostKey().textContent).toBe('Off');
+    act(() => ghostKey().click());
+    expect(useGameStore.getState().settings.wormGhostTwin).toBe(true);
+  } finally {
+    useGameStore.setState({ settings: before });
+  }
+});

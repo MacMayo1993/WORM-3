@@ -362,6 +362,9 @@ export const DEFAULT_SETTINGS = {
   // WORM tunnels: 'core' docks on the antipodal core and crosses its centre;
   // 'trefoil' rides a branch of the pierced trefoil round it (trefoilRoute.js).
   wormTunnelRoute: 'core',
+  // WORM: the worm's mirror image at the antipode, seen in the twin camera
+  // (src/worm/healerWorm/antipodalGhost.js).
+  wormGhostTwin: true,
   colorScheme: 'standard',
   customColors: null,
   backgroundTheme: 'blackhole',

@@ -24,6 +24,7 @@ import { XpRunSummary } from '../progression/ProgressWidgets.jsx';
 import WormMissionCard, { WormReplayLabel } from './WormMissionCard.jsx';
 import { elementalFeedback, fusionFeedback } from './healerWorm/elementalFeedback.js';
 import { guideMode } from './healerWorm/guideTargets.js';
+import { ghostTwinOn } from './healerWorm/antipodalGhost.js';
 // src/worm/WormCrawlerHUD.jsx
 // Mobile-first "Antipodal HUD" for WORM Chase-Cam Mode.
 // Three-zone layout: Glance Strip (top, info-only) · Game Scene · Thumb Tray (bottom, all controls).
@@ -1255,6 +1256,7 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
     const setSettings = useGameStore(s => s.setSettings);
     const guideBeams = useGameStore(s => guideMode(s.settings));
     const tunnelRoute = useGameStore(s => normalizeTunnelRoute(s.settings?.wormTunnelRoute));
+    const ghostTwin = useGameStore(s => ghostTwinOn(s.settings));
     // Read from the wormClock bridge (not the store) on purpose: the countdown changes
     // every frame while crawling but the crawler tick is frozen while paused, so a
     // mount-time snapshot is exact for as long as this menu is visible. Keeping it out
@@ -1386,6 +1388,17 @@ function PauseMenu({ page = 'main', setPage, onResume, onHome, onRetry, onSettin
                                 </button>
                             ))}
                         </div>
+                    </div>
+
+                    {/* Your worm reflected through the cube's centre onto the twin tiles
+                        (antipodalGhost.js); the twin camera below is where you see it. */}
+                    <div style={SETTING_ROW_STYLE}>
+                        <span style={SETTING_LABEL_STYLE}>Ghost twin</span>
+                        <button type="button" aria-pressed={ghostTwin}
+                            onClick={() => setSettings?.(s => ({ ...s, wormGhostTwin: !ghostTwinOn(s) }))}
+                            style={togglePillStyle(ghostTwin, blue)}>
+                            {ghostTwin ? 'Mirrors you opposite' : 'Off'}
+                        </button>
                     </div>
 
                     <div className="worm-pause-actions">

@@ -81,6 +81,7 @@ import { GuideBeams } from './healerWorm/GuideBeams.jsx';
 import RocketExhaust from './healerWorm/RocketExhaust.jsx';
 import { WormBody, GlowWormAura } from './healerWorm/WormBody.jsx';
 import { WormFace } from './healerWorm/WormFace.jsx';
+import { AntipodalGhost } from './healerWorm/AntipodalGhost.jsx';
 import { PowerupOrbs, OrbFlashSystem, SpecialOrbs, SpecialFlashSystem, MagnetFX } from './healerWorm/orbSystems.jsx';
 import ElementalAtmosphere from './ElementalAtmosphere.jsx';
 import { wormBuffs } from './wormBuffs.js';
@@ -1198,6 +1199,9 @@ export function HealerWormMode3DWrapper({ cubies, size, _explosionFactor, _animS
                     <WormBody worm={worm} size={size} /><WormFace worm={worm} size={size} />
                 </group>
             </StoryArrival>
+            {/* The worm reflected through the cube's centre, onto its twin tiles
+                (antipodalGhost.js). After the body, so it reads this frame's counts. */}
+            <AntipodalGhost worm={worm} source={reflectionSource} />
             <TunnelReadability worm={worm} size={size} />
             <CautionFallFX worm={worm} body={reflectionSource} />
             <WormEffectWarmup body={reflectionSource} />
