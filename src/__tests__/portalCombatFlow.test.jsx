@@ -5,7 +5,7 @@ import { useGameStore } from '../hooks/useGameStore.js';
 import { useWormCrawler } from '../worm/useWormCrawler.js';
 import { makeCubies } from '../game/cubeState.js';
 import { resetLiveRotation } from '../worm/liveRotation.js';
-import { combatBridge } from '../worm/combat/portalCombat.js';
+import { combatBridge, isFlippedEnemySource } from '../worm/combat/portalCombat.js';
 import { getWormTunnelSnapshot } from '../worm/tunnelSnapshot.js';
 import WormCrawlerHUD from '../worm/WormCrawlerHUD.jsx';
 import { feel, stopFeel } from '../utils/feel.js';
@@ -163,6 +163,7 @@ it('keeps the optional combat arena playable when normal portal enemies are off'
   act(() => useGameStore.setState({ wormGamePhase: 'active' }));frame();
   expect(state().wormEnemiesEnabled).toBe(false);
   expect(combatBridge.current.ambient).not.toBe(true);
+  expect(isFlippedEnemySource(state().cubies, combatBridge.current.portal)).toBe(true);
   act(() => worm.queueTurn('combat-start'));frame();
   act(() => worm.queueTurn('fire'));frame();
   expect(combatBridge.current.started).toBe(true);expect(combatBridge.current.shotsFired).toBe(1);

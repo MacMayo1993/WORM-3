@@ -16,9 +16,9 @@ import { stageStory, storyMetrics, replenishStoryTunnel, replenishStoryOrbs } fr
 import { wormEventChanges } from './wormEventChanges.js';
 import { withPersistenceBatch } from '../utils/persistenceBatch.js';
 import { cancelAmbientEncounter, makeAmbientCombat, stepAmbientCombat } from './combat/ambientCombat.js';
-import { makeCombat, stepCombat, combatBridge } from './combat/portalCombat.js';
+import { makeCombat, stepCombat, combatBridge, isFlippedEnemySource } from './combat/portalCombat.js';
 import { wormDemoActive, wormDemoLesson } from '../game/wormDemoLessons.js';
-import { makeDemoCombat, isDemoCombatLesson } from './combat/demoCombat.js';
+import { demoCombatMouth, makeDemoCombat, isDemoCombatLesson } from './combat/demoCombat.js';
 import { stageWormPractice, readWormPractice } from './healerWorm/demoPractice.js';
 import { tunnelReadout } from './healerWorm/tunnelReadout.js';
 import { tunnelEntryRule } from './healerWorm/padEntry.js';
@@ -626,7 +626,8 @@ export function useWormCrawler(size, cubies) {
             const practice = stageWormPractice(sim, sizeRef.current, lesson, ctxRef.current.getOrbColor);
             demoPracticeRef.current = { ...practice, attempt, rotationEpoch: state.rotationEpoch };
             // Reset the bridge on every lesson, including retries and skips.
-            sim.combat = isDemoCombatLesson(lesson.practiceId ?? lesson.id)
+            sim.combat = isDemoCombatLesson(lesson.practiceId ?? lesson.id) &&
+                isFlippedEnemySource(practice.cubies, demoCombatMouth(sizeRef.current, sim.pos))
                 ? makeDemoCombat(sizeRef.current, sim.pos, lesson) : null;
             combatBridge.current = sim.combat;
             resetWormBuffs(); resetWormSegments(); resetWormPress();
@@ -712,13 +713,17 @@ export function useWormCrawler(size, cubies) {
                 if (health <= 0) killWormSim(sim, ctxRef.current, { reason: 'portal-crawler' });
                 else ctxRef.current.feel('shieldHit');
             };
-            if (c.story) stepStoryCombat(c, delta, combatPlayer, story?.mechanics?.kills ?? 0, onContact);
-            else if (c.ambient) {
-                const current = useGameStore.getState();
-                const tunnels = getWormTunnelSnapshot(current.cubies,sizeRef.current,current.rotationEpoch).tunnels;
-                stepAmbientCombat(c,delta,combatPlayer,tunnels.filter(hit => !sim.voidTunnelKeys.has(hit.tunnelKey) &&
-                    burrowEntryOpen(sim.burrows.pairs.get(hit.tunnel.pairId))),onContact);
-            } else stepCombat(c,delta,combatPlayer,onContact);
+            const current = useGameStore.getState();
+            if (c.ambient) {
+                const tunnels = getWormTunnelSnapshot(current.cubies,sizeRef.current,current.rotationEpoch).tunnels
+                    .filter(hit => !sim.voidTunnelKeys.has(hit.tunnelKey) && burrowEntryOpen(sim.burrows.pairs.get(hit.tunnel.pairId)) &&
+                        isFlippedEnemySource(current.cubies, hit.tunnel.entry) && isFlippedEnemySource(current.cubies, hit.tunnel.exit));
+                if (c.story) stepStoryCombat(c, delta, combatPlayer, story?.mechanics?.kills ?? 0, tunnels, onContact);
+                else stepAmbientCombat(c,delta,combatPlayer,tunnels,onContact);
+            } else {
+                combatPlayer.portalSpawnOpen = isFlippedEnemySource(current.cubies, c.portal);
+                stepCombat(c,delta,combatPlayer,onContact);
+            }
             if (sim.alive) {
                 if (c.shotsFired > previousShots) ctxRef.current.feel('shot');
                 if (c.kills > previousKills) ctxRef.current.feel('enemyDown');

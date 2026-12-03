@@ -19,6 +19,11 @@ const FROST_FREEZE = 2.2;
 export const SLAM = Object.freeze({ damage: 1, stun: 1.4 });
 export const combatBridge = { current: null };
 export const combatKey = p => `${p.x},${p.y},${p.z},${p.dirKey}`;
+// The adapter checks the committed sticker, not a stale portal coordinate.
+export function isFlippedEnemySource(cubies, tile) {
+  const sticker = tile && cubies[tile.x]?.[tile.y]?.[tile.z]?.stickers?.[tile.dirKey];
+  return !!sticker && sticker.curr !== sticker.orig;
+}
 const normals = { PX: [1,0,0], NX: [-1,0,0], PY: [0,1,0], NY: [0,-1,0], PZ: [0,0,1], NZ: [0,0,-1] };
 const graphs = new Map();
 const routes = new Map();
@@ -296,6 +301,7 @@ export function stepCombat(c, delta, player, onHit = () => {}) {
   c.held = false; c.time += dt;
   if (c.muzzle) { c.muzzle.life -= dt; if (c.muzzle.life <= 0) c.muzzle = null; }
   c.portalOpen = player.portalOpen;
+  c.portalSpawnOpen = player.portalSpawnOpen ?? true;
   if (!c.ambient && !c.practice && !c.portalOpen && player.canFinish) {
     finishCombat(c,'sealed'); return;
   }
@@ -321,7 +327,7 @@ export function stepCombat(c, delta, player, onHit = () => {}) {
   if (c.fireRequested || c.fireHeld) fire(c);
   c.fireRequested = false;
   const wave = WAVES[c.wave];
-  if (!c.ambient && !c.practice && c.portalOpen && c.intermission === 0 && c.waveSpawned < wave.enemies.length && c.enemies.length < wave.cap) {
+  if (!c.ambient && !c.practice && c.portalOpen && c.portalSpawnOpen && c.intermission === 0 && c.waveSpawned < wave.enemies.length && c.enemies.length < wave.cap) {
     c.spawnTimer -= dt;
     if (c.spawnTimer <= 0) {
       c.enemies.push(makeEnemy(c,wave.enemies[c.waveSpawned++]));

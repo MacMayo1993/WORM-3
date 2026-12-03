@@ -306,7 +306,7 @@ function PortalBeacon() {
   useFrame(() => {
     const c = combatBridge.current;
     if (!ref.current) return;
-    ref.current.visible = !!c && c.portalOpen && !c.won;
+    ref.current.visible = !!c?.portal && c.portalOpen && c.portalSpawnOpen !== false && !c.won;
     if (!ref.current.visible || !c.portal) return;
     place(ref.current,{tile:c.portal},c.size,0.12);
     const wave = WAVES[c.wave];

@@ -6,7 +6,7 @@ export function makeAmbientCombat(size) {
     portalOpen: false, encounter: false, sourceId: null, age: 0,
     quiet: AMBIENT.grace, warning: 0, remaining: 0, encounters: 0, healed: 0, notice: null, noticeT: 0 });
 }
-function retreat(c, keepBurst = false) {
+export function retreatAmbientEncounter(c, keepBurst = false) {
   c.encounter = false; c.sourceId = null; c.portalOpen = false; c.portal = null;
   c.quiet = c.enemies.length === 0 && c.warning > 0 ? AMBIENT.retry : AMBIENT.cooldown;
   c.warning = 0; c.remaining = 0;
@@ -17,7 +17,7 @@ function retreat(c, keepBurst = false) {
   c.fireHeld = false; c.fireRequested = false; c.lockedId = null; c.aim = null;
 }
 export function cancelAmbientEncounter(c) {
-  if (c?.ambient && c.encounter) retreat(c);
+  if (c?.ambient && c.encounter) retreatAmbientEncounter(c);
 }
 function safeMouth(tile, player) {
   if (player.aimBlocked || tile.dirKey !== player.head.dirKey) return false;
@@ -37,7 +37,7 @@ export function stepAmbientCombat(c, delta, player, tunnels, onHit) {
   }
   c.healed = player.healed ?? c.healed;
   const source = tunnels.find(hit => hit.tunnel.pairId === c.sourceId);
-  if (c.encounter && (!source || locked(source,player) || player.rotating || player.phase !== 'active' || player.alive === false)) retreat(c);
+  if (c.encounter && (!source || locked(source,player) || player.rotating || player.phase !== 'active' || player.alive === false)) retreatAmbientEncounter(c);
   if (player.blocked || player.phase !== 'active' || player.alive === false || c.health <= 0) {
     c.fireHeld = false; c.fireRequested = false; c.lockedId = null; c.aim = null;
     return;
@@ -64,18 +64,18 @@ export function stepAmbientCombat(c, delta, player, tunnels, onHit) {
   // Healing either mouth closes this encounter; rotations cancel it before any
   // old surface coordinates can attack the player on a newly committed face.
   if (source && ![source.tunnel.entry,source.tunnel.exit].some(t => combatKey(t) === combatKey(c.portal))) {
-    retreat(c); return;
+    retreatAmbientEncounter(c); return;
   }
   if (c.warning > 0) {
     c.warning = Math.max(0,c.warning-dt);
     if (c.warning === 0) {
-      if (!safeMouth(c.portal,player)) { retreat(c); c.quiet = AMBIENT.retry; return; }
+      if (!safeMouth(c.portal,player)) { retreatAmbientEncounter(c); c.quiet = AMBIENT.retry; return; }
       const type = c.age < 90 ? 'crawler' : c.age < 150 || c.encounters%3 !== 2 ? 'scout' : 'brute';
       c.enemies = [makeEnemy(c,type)]; c.encounters++; c.remaining = AMBIENT.lifetime;
     }
   } else {
     c.remaining -= dt;
-    if (c.remaining <= 0 || c.enemies.length === 0) { retreat(c); return; }
+    if (c.remaining <= 0 || c.enemies.length === 0) { retreatAmbientEncounter(c); return; }
   }
   c.element = player.elementT > 0 ? player.element || null : null; c.elementT = player.elementT || 0;
   let touched = false;
@@ -85,5 +85,5 @@ export function stepAmbientCombat(c, delta, player, tunnels, onHit) {
   // restores one. No surprise repeated bites while the worm is turning away.
   if (c.lightHits > lightBefore && !touched) { c.notice = 'The light burns it'; c.noticeT = 2.5; }
   else if (c.slamHits > slamBefore && !touched) { c.notice = 'The slam stuns it'; c.noticeT = 2.5; }
-  if (touched || (c.warning === 0 && c.enemies.length === 0)) retreat(c,true);
+  if (touched || (c.warning === 0 && c.enemies.length === 0)) retreatAmbientEncounter(c,true);
 }

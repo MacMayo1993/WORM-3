@@ -5,9 +5,11 @@ export const isDemoCombatLesson = id => id === 'combat' || id === 'combat-elemen
 
 // A small, deterministic encounter. Physics, aim, shields, recharge, elemental
 // drops and enemy AI all remain the live combat engine; only wave spawning is off.
+export const demoCombatMouth = (size, head) => ({ ...head, y: Math.min(size - 1, head.y + 3) });
+
 export function makeDemoCombat(size, head, lesson) {
   const lessonId = typeof lesson === 'string' ? lesson : lesson.practiceId ?? lesson.id;
-  const portal = { ...head, y: Math.min(size - 1, head.y + 3) };
+  const portal = demoCombatMouth(size, head);
   const c = makeCombat(size, portal);
   Object.assign(c, { practice: true, started: true, held: true });
   const elemental = lessonId === 'combat-elements';

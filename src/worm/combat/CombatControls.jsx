@@ -44,7 +44,7 @@ function cardReadout(c) {
     health: c.health, kills: c.kills, score: c.score, combo: c.combo, wavesCleared: c.wavesCleared,
     shotsHit: c.shotsHit, shotsFired: c.shotsFired, bestCombo: c.bestCombo,
     remaining: Math.max(0, wave.enemies.length - c.waveSpawned) + c.enemies.length,
-    charging: c.intermission === 0 && c.waveSpawned < wave.enemies.length && c.enemies.length < wave.cap && c.spawnTimer <= COMBAT.warning,
+    charging: c.portalSpawnOpen !== false && c.intermission === 0 && c.waveSpawned < wave.enemies.length && c.enemies.length < wave.cap && c.spawnTimer <= COMBAT.warning,
   };
 }
 

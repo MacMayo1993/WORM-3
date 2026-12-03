@@ -35,6 +35,15 @@ WORM infuse shots while their buff lasts. Enemies do not create an extra pickup
 stream or award additional permanent currency/XP. Shield changes have a brief
 message in the existing action dock. Retry resets the encounter and grace period.
 
+## Enemy spawn rule
+
+Enemies enter through live flipped tiles only. Free Play and Story use the
+committed tunnel mouths, and healing the source cancels its warning. If Story
+still requires kills and there are no usable tunnels left, the Story supply can
+open one real pair on a safe tile instead of spawning on a normal tile. Portal
+Combat uses the arena's staged flipped mouth; Demo fights stage a real flipped
+mouth at the lesson's enemy position.
+
 ## Optional three-wave arena
 
 Open **WORM → Play → Portal Combat · Prototype**, then **Start Playing**.
