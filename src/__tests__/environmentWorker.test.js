@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { DefaultLoadingManager, HalfFloatType, LinearFilter, RGBAFormat } from 'three';
-import { decodeEnvironmentBuffer, environmentExtension } from '../workers/environmentDecode.js';
+import { DataUtils, DefaultLoadingManager, FloatType, HalfFloatType, LinearFilter, RGBAFormat } from 'three';
+import { decodeEnvironmentBuffer, environmentExtension, reflectionData, REFLECTION_WIDTH } from '../workers/environmentDecode.js';
 
 // Decoding a DWAA panorama on the main thread froze the loading cover halfway
 // through on phones; the worker does it now, and these hold what it hands back.
@@ -35,6 +35,53 @@ describe('decodeEnvironmentBuffer', () => {
   it('refuses a file it cannot read', () => {
     expect(() => decodeEnvironmentBuffer(new ArrayBuffer(8), 'png')).toThrow(/Unsupported/);
     expect(environmentExtension('/a/b/Cave.EXR?v=2')).toBe('exr');
+  });
+});
+
+// A wide panorama's reflections used to be built from the whole image: from a
+// 4096-wide map the GPU made two 3072×4096 half-float targets and blurred them
+// mid-cover, which froze the loading cube on phones. They come from a copy
+// REFLECTION_WIDTH wide now, the size the play scene's city map already is.
+describe('reflectionData', () => {
+  const half = (values) => Uint16Array.from(values, DataUtils.toHalfFloat);
+  const pixels = (data, i) => [...data.slice(i * 4, i * 4 + 4)].map((v) => (data instanceof Uint16Array ? DataUtils.fromHalfFloat(v) : v));
+
+  it('leaves a map that is already narrow enough alone', () => {
+    expect(REFLECTION_WIDTH).toBe(1024);
+    expect(reflectionData({ width: 1024, height: 512, data: new Uint16Array(1024 * 512 * 4) })).toBeNull();
+    const city = decodeEnvironmentBuffer(file('presets/potsdamer_platz_1k.hdr'), 'hdr');
+    expect(reflectionData(city)).toBeNull();
+  });
+
+  it('box-filters half floats and keeps format, type and row order', () => {
+    // 4×2 → 2×1: each output pixel is the mean of a 2×2 block.
+    const values = [];
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 4; x++) values.push(x + 10 * y, 1, 2 * x, 8);
+    const out = reflectionData({ width: 4, height: 2, data: half(values), format: RGBAFormat, type: HalfFloatType, flipY: true }, 2);
+    expect(out).toMatchObject({ width: 2, height: 1, format: RGBAFormat, type: HalfFloatType, flipY: true });
+    expect(out.data).toBeInstanceOf(Uint16Array);
+    expect(pixels(out.data, 0)).toEqual([5.5, 1, 1, 8]);
+    expect(pixels(out.data, 1)).toEqual([7.5, 1, 5, 8]);
+  });
+
+  it('averages float data, including a ratio that is not a whole number', () => {
+    const data = Float32Array.from({ length: 3 * 1 * 4 }, (_, i) => (i % 4 === 0 ? [1, 2, 6][i / 4] : 0));
+    const out = reflectionData({ width: 3, height: 1, data, format: RGBAFormat, type: FloatType, flipY: false }, 2);
+    expect(out.data).toBeInstanceOf(Float32Array);
+    // Source columns 0,1 → 0 and column 2 → 1.
+    expect(pixels(out.data, 0)[0]).toBe(1.5);
+    expect(pixels(out.data, 1)[0]).toBe(6);
+  });
+
+  it('shrinks a shipped 4096-wide panorama to 1024 × 512', () => {
+    const tex = decodeEnvironmentBuffer(file('cave.exr'), 'exr');
+    expect(tex.width).toBe(4096);
+    const out = reflectionData(tex);
+    expect([out.width, out.height]).toEqual([1024, 512]);
+    expect(out.data.length).toBe(1024 * 512 * 4);
+    // Same light overall: the mean of the copy matches the mean of the source.
+    const mean = (d) => { let sum = 0; for (let i = 0; i < d.length; i += 4) sum += DataUtils.fromHalfFloat(d[i]); return sum / (d.length / 4); };
+    expect(mean(out.data)).toBeCloseTo(mean(tex.data), 2);
   });
 });
 
@@ -102,6 +149,23 @@ describe('the environment worker client', () => {
     expect(texture.flipY).toBe(true);
     expect(DefaultLoadingManager.itemEnd).toHaveBeenCalledWith('/WORM-3/environments/desert.exr');
     expect(mainLoads).not.toHaveBeenCalled();
+  });
+
+  it('lights the scene from the small copy the worker sends, and draws the sky from the full map', async () => {
+    const { loadEnvironment, reflectionMapOf } = await load();
+    const pending = loadEnvironment('/WORM-3/environments/cave.exr');
+    const small = { ...texData(), width: 1, data: new Uint16Array(4) };
+    workers[0].reply({ id: workers[0].posted[0].id, texData: texData(), reflection: small });
+    const texture = await pending;
+    const reflection = reflectionMapOf(texture);
+    expect(reflection).not.toBe(texture);
+    expect(reflection.image).toEqual({ data: small.data, width: 1, height: 1 });
+    expect(texture.image.width).toBe(2);
+    // A map without a copy lights with itself.
+    const plain = loadEnvironment('/WORM-3/environments/presets/potsdamer_platz_1k.hdr');
+    workers[0].reply({ id: workers[0].posted[1].id, texData: texData() });
+    const city = await plain;
+    expect(reflectionMapOf(city)).toBe(city);
   });
 
   it('reuses one worker and closes it once it has sat idle', async () => {
