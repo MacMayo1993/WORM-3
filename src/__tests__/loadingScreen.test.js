@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ANTIPODAL_COLOR } from '../utils/constants.js';
 import { PAPER_GRID, glslFloat, glslVec3, paperShiftX, paperShiftY } from '../utils/paperGrid.js';
-import { LOADING_CUBE, RING, WAVE_SPREAD } from '../components/screens/loadingCube.js';
+import { LOADING_CUBE, PLASTIC_CAP, RING, SHADE, WAVE_SPREAD } from '../components/screens/loadingCube.js';
+import { TILT } from '../components/screens/loadingPlay.js';
+import { RUBIKS_FACE_COLORS } from '../utils/constants.js';
 import {
   FALL,
   EXIT_RIM_DEPTH,
@@ -48,20 +50,62 @@ describe('paper grid', () => {
 });
 
 describe('loading cube', () => {
-  it('carries all 54 stickers, nine to a colour', () => {
-    expect(stickers).toHaveLength(54);
-    expect(new Set(stickers.map((s) => s.key)).size).toBe(54);
-    for (let id = 1; id <= 6; id++) expect(stickers.filter((s) => s.face.color === id)).toHaveLength(9);
+  const svg = (url) => decodeURIComponent(url.slice('url("data:image/svg+xml,'.length, -2));
+
+  it('carries every sticker a viewer can see, nine to a colour', () => {
+    expect(stickers).toHaveLength(45);
+    expect(new Set(stickers.map((s) => s.key)).size).toBe(45);
+    for (let id = 1; id <= 5; id++) expect(stickers.filter((s) => s.face.color === id)).toHaveLength(9);
   });
 
-  it('gives only the exterior sticker faces a static, inset colour backing', () => {
+  it('leaves out the bottom cap, which the cube, seen from above, never turns to the viewer', () => {
+    expect(faces.some((f) => f.side === 'bottom')).toBe(false);
+    // The steepest the cube ever pitches back: its sway's shallowest tilt less a full lean.
+    const sway = [...keyframes('wl-sway').matchAll(/rotateX\((-?[\d.]+)deg\)/g)].map((m) => Number(m[1]));
+    expect(sway).toHaveLength(2);
+    expect(Math.max(...sway) + TILT.turn[1]).toBeLessThan(-10);
+  });
+
+  it('paints each face as one image: no sticker elements, no masks', () => {
     const scene = readFileSync('src/components/screens/LoadingScene.jsx', 'utf8');
-    expect(scene).toContain('wl-face wl-sticker-bed');
-    expect(scene).toContain('wl-face wl-cap wl-${side}');
-    const backing = css.match(/\.wl-sticker-bed::before\s*\{([^}]+)\}/)?.[1];
-    expect(backing).toContain('background: var(--wl-sc)');
-    expect(backing).toContain('var(--wl-c) var(--wl-c) repeat');
-    expect(backing).not.toContain('animation');
+    expect(scene).not.toContain('wl-sticker');
+    expect(css).not.toContain('wl-sticker');
+    const cubeCss = css.slice(css.indexOf('/* === Faces'), css.indexOf("/* The cube's shadow"));
+    expect(cubeCss).not.toMatch(/mask(-image)?\s*:/);
+    for (const face of faces) {
+      const own = svg(face.own);
+      const anti = svg(face.anti);
+      expect(own).toContain(`fill="${RUBIKS_FACE_COLORS[face.color]}"`);
+      expect(anti).toContain(`fill="${RUBIKS_FACE_COLORS[face.antipode]}"`);
+      // A strip is one row of three cubies, a cap three rows.
+      expect(own).toContain(face.cap ? 'viewBox="0 0 120 120"' : 'viewBox="0 0 120 40"');
+    }
+    expect(svg(PLASTIC_CAP)).not.toContain('<use');
+    // Two layers a stickered face and one for the plastic cap, per cube.
+    expect(faces.length * 2 + 1).toBeLessThanOrEqual(30);
+  });
+
+  it('paints the shade of every face that holds still, and shades the twisting strips live with the same light', () => {
+    for (const layer of LOADING_CUBE) {
+      for (const face of layer.faces) {
+        const painted = svg(face.own).match(/fill="#000" fill-opacity="([\d.]+)"/)?.[1];
+        const live = layer.key === 'top' && !face.cap;
+        if (live || SHADE[face.side] === 0) expect(painted).toBeUndefined();
+        else expect(Number(painted)).toBe(SHADE[face.side]);
+      }
+    }
+    for (const side of RING) {
+      const rule = css.match(new RegExp(`\\.wl-${side} \\{([^}]+)\\}`))[1];
+      expect(Number(rule.match(/--wl-shade: ([\d.]+)/)?.[1] ?? 0)).toBe(SHADE[side]);
+    }
+  });
+
+  it('flips each face by squeezing its own colours shut over its antipodal ones, on the compositor', () => {
+    const flip = keyframes('wl-flip');
+    const props = [...flip.matchAll(/([a-z-]+):/g)].map((m) => m[1]);
+    expect(new Set(props)).toEqual(new Set(['transform', 'animation-timing-function']));
+    expect(flip).toMatch(/42\.81%, 90\.63% \{ transform: translateZ\(0\.5px\) scaleY\(0\);/);
+    expect(flip).toMatch(/92\.81%, 100% \{ transform: translateZ\(0\.5px\) scaleY\(1\); \}/);
   });
 
   it('flips every sticker to its antipodal colour', () => {
@@ -73,7 +117,7 @@ describe('loading cube', () => {
     expect(top.faces.map((f) => f.side)).toEqual([...RING, 'top']);
     expect(mid.faces.map((f) => f.side)).toEqual(RING);
     expect(mid.plastic).toEqual(['top']);
-    expect(bottom.faces.map((f) => f.side)).toEqual([...RING, 'bottom']);
+    expect(bottom.faces.map((f) => f.side)).toEqual(RING);
   });
 
   it('sends the flip wave from the top of the cube to the bottom within its spread', () => {
@@ -81,8 +125,13 @@ describe('loading cube', () => {
       expect(s.delay).toBeGreaterThanOrEqual(0);
       expect(s.delay).toBeLessThanOrEqual(WAVE_SPREAD);
     }
-    const capDelays = (side) => stickers.filter((s) => s.face.side === side).map((s) => s.delay);
-    expect(Math.max(...capDelays('top'))).toBeLessThan(Math.min(...capDelays('bottom')));
+    // A face flips together, when the wave reaches its middle.
+    const delay = (layer, side) => LOADING_CUBE.find((l) => l.key === layer).faces.find((f) => f.side === side).delay;
+    for (const side of RING) {
+      expect(delay('top', 'top')).toBeLessThan(delay('top', side));
+      expect(delay('top', side)).toBeLessThan(delay('mid', side));
+      expect(delay('mid', side)).toBeLessThan(delay('bottom', side));
+    }
   });
 });
 

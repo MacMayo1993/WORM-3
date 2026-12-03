@@ -132,7 +132,7 @@ describe('loading portal drawing', () => {
     expect([lips.width, lips.height]).toEqual([600, 1200]);
   });
 
-  it('does not force layout reads or redraw the paper and tunnel on every startup frame', () => {
+  it('draws its canvases together on every other 60 Hz frame, the paper on every other of those, without reading layout', () => {
     act(() => raf(0));
     topMeasure.mockClear();
     wellMeasure.mockClear();
@@ -140,20 +140,76 @@ describe('loading portal drawing', () => {
     const clear = vi.spyOn(paper, 'clearRect');
     const clearVortex = vi.spyOn(vortex, 'clearRect');
     const clearLips = vi.spyOn(lips, 'clearRect');
-    animation.currentTime = 16;
-    act(() => raf(16));
+    const frame = (ms) => {
+      animation.currentTime = ms;
+      act(() => raf(ms));
+    };
+    // A frame between canvas frames draws nothing, so it commits nothing.
+    frame(16.7);
     expect(clearVortex).not.toHaveBeenCalled();
-    expect(clearLips).toHaveBeenCalledTimes(1);
-    animation.currentTime = 32;
-    act(() => raf(32));
+    expect(clearLips).not.toHaveBeenCalled();
+    // The tunnels and the lips over the cube draw in the same frame.
+    frame(33.3);
     expect(clearVortex).toHaveBeenCalledTimes(1);
+    expect(clearLips).toHaveBeenCalledTimes(1);
+    expect(clear).not.toHaveBeenCalled();
+    frame(50);
+    expect(clearVortex).toHaveBeenCalledTimes(1);
+    expect(clearLips).toHaveBeenCalledTimes(1);
+    // The slow paper joins every other canvas frame.
+    frame(66.7);
+    expect(clearVortex).toHaveBeenCalledTimes(2);
     expect(clearLips).toHaveBeenCalledTimes(2);
+    expect(clear).toHaveBeenCalledTimes(1);
     expect(topMeasure).not.toHaveBeenCalled();
     expect(wellMeasure).not.toHaveBeenCalled();
-    expect(clear).not.toHaveBeenCalled();
-    animation.currentTime = 48;
-    act(() => raf(48));
-    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for no frame between canvas frames unless the view is leaning', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      requestAnimationFrame.mockClear();
+      act(() => raf(0));
+      // Drew, so the next frame waits: a frame asked for restyles every CSS animation.
+      expect(requestAnimationFrame).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(20));
+      expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+      // A frame that came too soon to draw asks for the very next one.
+      act(() => raf(5));
+      expect(requestAnimationFrame).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never redraws the paper out of turn for a phone's tilt", () => {
+    const play = {
+      tiltX: 0, tiltY: 0, tiltMoved: false, warp: 0, kick: 0, kickSince: Infinity, kicks: 0, spin: 0,
+      frame(t, now) {
+        // The phone wobbles a little every frame.
+        this.tiltX = Math.sin(now / 50) * 0.4;
+        this.tiltY = Math.cos(now / 70) * 0.4;
+        this.tiltMoved = true;
+      }
+    };
+    act(() => root.render(
+      <LoadingPortal
+        sceneRef={ref(document.createElement('div'))}
+        fallRef={ref({ getAnimations: () => [animation], offsetHeight: 80 })}
+        topRef={ref({ getBoundingClientRect: topMeasure })}
+        wellRef={ref({ getBoundingClientRect: wellMeasure })}
+        playRef={ref(play)}
+      />
+    ));
+    act(() => raf(0));
+    const paper = contexts.get(host.querySelector('canvas'));
+    const clear = vi.spyOn(paper, 'clearRect');
+    for (let ms = 1000; ms < 2000; ms += 1000 / 60) {
+      animation.currentTime = ms;
+      act(() => raf(ms));
+    }
+    // Sixty frames of tilting: the paper keeps its own ~15 fps (plus the pass's wind-up).
+    expect(clear.mock.calls.length).toBeLessThan(30);
   });
 
   it('remeasures the mouths on resize and cancels its frame on unmount', () => {
