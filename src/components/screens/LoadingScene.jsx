@@ -27,8 +27,7 @@
  */
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { RUBIKS_FACE_COLORS } from '../../utils/constants.js';
-import { CUBE_YAW, LOADING_CUBE } from './loadingCube.js';
+import { CUBE_YAW, LOADING_CUBE, PLASTIC_CAP } from './loadingCube.js';
 import { EXIT_RIM_DEPTH, LOADING_START_PHASE, shaftClipPath, shaftFadeMask } from './loadingWormhole.js';
 import { createLoadingPlay, openingLine, orientationAim, pointerAim } from './loadingPlay.js';
 import { prefersReducedMotion } from '../../utils/device.js';
@@ -36,33 +35,38 @@ import LoadingPortal from './LoadingPortal.jsx';
 import { RING_COLORS, RING_SECONDS, TUNNEL_RINGS, stormLayout } from './loadingDepths.js';
 import './LoadingScene.css';
 
+// A face is two painted layers: its antipodal colours as the backing, and its own
+// colours over them, which squeeze shut to flip the face and open again to flip
+// it back (loadingCube.js).
 function Face({ face }) {
-  const cls = `wl-face wl-sticker-bed wl-${face.side}${face.cap ? ' wl-cap' : ''}`;
-  const colors = { '--wl-sc': RUBIKS_FACE_COLORS[face.color], '--wl-ac': RUBIKS_FACE_COLORS[face.antipode] };
+  const cls = `wl-face wl-${face.side}${face.cap ? ' wl-cap' : ''}`;
   return (
-    <div className={cls} style={colors}>
-      {face.stickers.map((s) => (
-        <i key={s.key} className="wl-sticker" style={{ '--wl-d': `${s.delay}s` }} />
-      ))}
+    <div className={cls} style={{ backgroundImage: face.anti }}>
+      <i className="wl-own" style={{ backgroundImage: face.own, '--wl-d': `${face.delay}s` }} />
     </div>
   );
 }
 
+const PLASTIC_STYLE = { backgroundImage: PLASTIC_CAP };
+
 const Cube = React.memo(function Cube() {
   return (
-    <div className="wl-cube" style={{ '--wl-yaw': `${CUBE_YAW}deg` }}>
-      {/* A tap spins this about the cube's own vertical axis. */}
-      <div className="wl-spin">
-        {LOADING_CUBE.map((layer) => (
-          <div key={layer.key} className={`wl-layer wl-layer-${layer.key}`}>
-            {layer.faces.map((face) => (
-              <Face key={face.side} face={face} />
-            ))}
-            {layer.plastic.map((side) => (
-              <div key={side} className={`wl-face wl-cap wl-${side}`} />
-            ))}
-          </div>
-        ))}
+    // The viewer's lean turns this (loadingPlay.js); the cube inside keeps its own sway.
+    <div className="wl-tilt">
+      <div className="wl-cube" style={{ '--wl-yaw': `${CUBE_YAW}deg` }}>
+        {/* A tap spins this about the cube's own vertical axis. */}
+        <div className="wl-spin">
+          {LOADING_CUBE.map((layer) => (
+            <div key={layer.key} className={`wl-layer wl-layer-${layer.key}`}>
+              {layer.faces.map((face) => (
+                <Face key={face.side} face={face} />
+              ))}
+              {layer.plastic.map((side) => (
+                <div key={side} className={`wl-face wl-cap wl-${side}`} style={PLASTIC_STYLE} />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -72,10 +76,8 @@ const Cube = React.memo(function Cube() {
 // cube's fall, so the existing shaft clip also hides them inside the portals.
 const AIR_STREAMS = [
   { x: '-30%', length: '80%', delay: '-0.08s', drift: '-14px' },
-  { x: '-15%', length: '56%', delay: '-0.28s', drift: '-8px' },
-  { x: '4%', length: '42%', delay: '-0.16s', drift: '-4px' },
-  { x: '96%', length: '46%', delay: '-0.36s', drift: '4px' },
-  { x: '115%', length: '68%', delay: '-0.05s', drift: '8px' },
+  { x: '-12%', length: '56%', delay: '-0.28s', drift: '-8px' },
+  { x: '112%', length: '64%', delay: '-0.05s', drift: '8px' },
   { x: '132%', length: '84%', delay: '-0.23s', drift: '14px' }
 ];
 
@@ -220,7 +222,7 @@ export default function LoadingScene({ translucent = false, onAnimationStart }) 
     const leave = (e) => {
       if (!e.relatedTarget && e.pointerType === 'mouse') play.aim('pointer', 0, 0, false);
     };
-    const base = { beta: null, gamma: null };
+    const base = { x: null, y: null, z: null };
     const tilt = { x: 0, y: 0 };
     const orient = (e) => {
       if (e.beta === null || e.gamma === null) return;

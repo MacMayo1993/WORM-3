@@ -324,7 +324,7 @@ describe('the tilt', () => {
       style,
       cubes,
       writes,
-      querySelectorAll: (sel) => (sel === '.wl-cube' ? cubes : [])
+      querySelectorAll: (sel) => (sel === '.wl-tilt' ? cubes : [])
     };
   }
 
@@ -346,20 +346,51 @@ describe('the tilt', () => {
   });
 
   it("takes the phone's resting pose as level, turns with the screen, and recentres a held lean", () => {
-    const base = { beta: null, gamma: null };
+    const base = { x: null, y: null, z: null };
     const out = {};
     expect(orientationAim(40, 0, 0, base, out)).toEqual({ x: 0, y: 0 });
-    orientationAim(40, TILT.degrees, 0, base, out);
+    // Lying flat, tipping the right side down by the full lean leans right.
+    const flat = { x: null };
+    orientationAim(0, 0, 0, flat, out);
+    orientationAim(0, TILT.degrees, 0, flat, out);
     expect(out.x).toBeCloseTo(1, 1);
     expect(out.y).toBeCloseTo(0, 6);
+    // Tipping the top toward the viewer leans down, however upright it is held.
+    for (const from of [10, 40, 70]) {
+      const held = { x: null };
+      orientationAim(from, 0, 0, held, out);
+      orientationAim(from + TILT.degrees / 2, 0, 0, held, out);
+      expect(out.y).toBeCloseTo(0.5, 1);
+      expect(Math.abs(out.x)).toBeLessThan(1e-9);
+    }
     // Landscape: the same physical tip reads along the other screen axis.
-    const side = { beta: 0, gamma: 0 };
-    orientationAim(TILT.degrees / 2, 0, 90, side, out);
-    expect(out.x).toBeCloseTo(0.5, 1);
-    expect(Math.abs(out.y)).toBeLessThan(1e-9);
+    for (const [angle, sign] of [[90, 1], [270, -1]]) {
+      const side = { x: null };
+      orientationAim(0, 0, angle, side, out);
+      orientationAim(TILT.degrees / 2, 0, angle, side, out);
+      expect(out.x).toBeCloseTo(0.5 * sign, 1);
+      expect(Math.abs(out.y)).toBeLessThan(1e-9);
+    }
     // Held still, the lean drifts back to level.
-    const held = { beta: 0, gamma: 0 };
+    const held = { x: null };
     for (let i = 0; i < 2000; i++) orientationAim(0, 10, 0, held, out);
+    expect(Math.abs(out.x)).toBeLessThan(0.05);
+  });
+
+  it('holds steady when a phone is held upright, where gamma swings through gimbal lock', () => {
+    const base = { x: null };
+    const out = {};
+    orientationAim(88, 0, 0, base, out);
+    // Near upright, a wobble of a degree or two can swing gamma by tens of degrees.
+    for (const gamma of [-35, -12, 20, 40]) {
+      orientationAim(88, gamma, 0, base, out);
+      expect(Math.abs(out.x)).toBeLessThan(0.1);
+    }
+    // Tipping on past upright stays continuous.
+    const past = { x: null };
+    orientationAim(85, 2, 0, past, out);
+    orientationAim(95, 2, 0, past, out);
+    expect(out.y).toBeCloseTo(10 / TILT.degrees, 1);
     expect(Math.abs(out.x)).toBeLessThan(0.05);
   });
 

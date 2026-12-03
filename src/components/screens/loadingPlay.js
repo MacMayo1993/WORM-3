@@ -54,30 +54,50 @@ export function pointerAim(x, y, width, height, out) {
   return out;
 }
 
+const DEG = Math.PI / 180;
+
 /**
  * A phone's tilt → lean, relative to the pose it rests in (`base`, which drifts
  * toward the current pose so a lean held still slowly recentres), turned to the
- * screen's orientation (`angle`, degrees). `beta` tips the top away, `gamma`
- * tips the right side down. Writes `out`; updates `base`.
+ * screen's orientation (`angle`, degrees). `beta` tips the top toward the viewer,
+ * `gamma` tips the right side down. Writes `out`; updates `base`.
+ *
+ * The lean is read from which way is up in the screen's own frame, never from
+ * `gamma` itself: held upright, as a phone usually is, `beta` nears 90° and
+ * `gamma` is in gimbal lock, where a wobble of a degree or two swings it by tens
+ * of degrees and threw the whole scene from side to side. The up direction is
+ * continuous through every pose. Across: how far up has rolled toward the
+ * screen's edge; down: how far the screen has pitched about its horizontal.
  */
 export function orientationAim(beta, gamma, angle, base, out) {
-  if (base.beta === null) {
-    base.beta = beta;
-    base.gamma = gamma;
+  const b = beta * DEG;
+  const g = gamma * DEG;
+  // Up, in the device's own frame (x right, y toward its top, z out of the screen).
+  const ux = -Math.sin(g) * Math.cos(b);
+  const uy = Math.sin(b);
+  const uz = Math.cos(g) * Math.cos(b);
+  if (base.x === null || base.x === undefined) {
+    base.x = ux;
+    base.y = uy;
+    base.z = uz;
+  } else {
+    base.x += (ux - base.x) * TILT.settle;
+    base.y += (uy - base.y) * TILT.settle;
+    base.z += (uz - base.z) * TILT.settle;
+    const len = Math.hypot(base.x, base.y, base.z) || 1;
+    base.x /= len;
+    base.y /= len;
+    base.z /= len;
   }
-  const db = beta - base.beta;
-  const dg = gamma - base.gamma;
-  base.beta += db * TILT.settle;
-  base.gamma += dg * TILT.settle;
-  // In portrait the right side tipping down leans right, the top tipping away leans down.
-  let x = dg;
-  let y = db;
-  const turn = (((Math.round(angle / 90) % 4) + 4) % 4) * 90;
-  if (turn === 90) [x, y] = [db, -dg];
-  else if (turn === 180) [x, y] = [-dg, -db];
-  else if (turn === 270) [x, y] = [-db, dg];
-  out.x = clamp1(x / TILT.degrees);
-  out.y = clamp1(y / TILT.degrees);
+  const turn = ((((Math.round(angle / 90) % 4) + 4) % 4) * Math.PI) / 2;
+  const across = (x, y) => -Math.asin(Math.max(-1, Math.min(1, x * Math.cos(turn) - y * Math.sin(turn)))) / DEG;
+  const pitch = (x, y, z) => Math.atan2(x * Math.sin(turn) + y * Math.cos(turn), z) / DEG;
+  const dx = across(ux, uy) - across(base.x, base.y);
+  let dy = pitch(ux, uy, uz) - pitch(base.x, base.y, base.z);
+  if (dy > 180) dy -= 360;
+  else if (dy < -180) dy += 360;
+  out.x = clamp1(dx / TILT.degrees) || 0;
+  out.y = clamp1(dy / TILT.degrees) || 0;
   return out;
 }
 
@@ -261,7 +281,8 @@ export function createLoadingPlay({ scene, layers = [], veil, line, badge, name,
   // What the tilt is easing toward: a pointer while one is aiming, else the phone.
   const pointer = { x: 0, y: 0, active: false };
   const motion = { x: 0, y: 0, active: false };
-  const cubes = Array.from(scene?.querySelectorAll?.('.wl-cube') ?? []);
+  // The lean turns each cube's tilt wrapper, which runs no animation of its own.
+  const cubes = Array.from(scene?.querySelectorAll?.('.wl-tilt') ?? []);
   let kickAt = null;
   let tilted = false;
   let kickPending = false;

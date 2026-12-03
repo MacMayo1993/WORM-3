@@ -67,10 +67,20 @@ const STILL_TIME = 2.8; // the reduced-motion frame: between passes, worm half o
 // repeatedly raster all three at four times the CSS pixel budget even at DPR 2.
 const PORTAL_MAX_DPR = 1.5;
 const PAPER_MAX_DPR = 1;
-const PAPER_INTERVAL = 1000 / 24;
-// Slow-moving tunnel art can render every other 60 Hz frame. The cut glow
-// and entrance lip stay at paint rate, alongside the compositor-driven cube.
-const VORTEX_INTERVAL = 32;
+// The canvases draw together, 30–40 times a second (every other 60 Hz frame,
+// every third or fourth at 120 Hz), so each drawn frame is ONE commit of the
+// cover's layers and the frames between ask the main thread for nothing. The
+// cube falls on the compositor at the display's own rate between them. Drawing
+// the lips every frame and the paper on a clock of its own committed the whole
+// cover on nearly every frame.
+const CANVAS_INTERVAL = 22;
+// After a canvas frame, how long to wait before asking for the next frame: the
+// first vsync after it is a canvas frame (33 ms at 60 Hz, 25 ms at 120 Hz).
+const CANVAS_IDLE = 18;
+// The paper's waves are slow: it redraws on every other canvas frame, except
+// while a pass or a dive is winding its grid into the mouth.
+const PAPER_INTERVAL = 60;
+const PAPER_BUSY = 0.1;
 // The paper canvas overhangs the screen by this much (LoadingScene.css), so a
 // tilt can slide it without showing an edge.
 const PAPER_PAD = 16;
@@ -502,11 +512,8 @@ export default function LoadingPortal({ sceneRef, fallRef, wellRef, topRef, play
     let dpr = 1;
     let paperDpr = 1;
     let raf = 0;
-    // Redraw the slow paper and tunnel separately from the in-front cut glow.
     let paperAt = -Infinity;
-    let vortexAt = -Infinity;
-    let rimSpin = 0;
-    let rimPulse = 0;
+    let drawnAt = -Infinity;
     let cubePx = 0; // the cube's size, for the depth of the portals' cut
     const paperWell = { cx: 0, cy: 0, a: 1, b: 1 };
     let paperKey = '';
@@ -520,7 +527,7 @@ export default function LoadingPortal({ sceneRef, fallRef, wellRef, topRef, play
     };
 
     const draw = (t, now) => {
-      if (!W || !H) return;
+      if (!W || !H) return false;
       const play = playRef?.current;
       play?.frame(t, now);
       // The tilt: the portals' canvases slide with the scene (so the mouths stay
@@ -546,7 +553,12 @@ export default function LoadingPortal({ sceneRef, fallRef, wellRef, topRef, play
         mouth.lx = tx * TILT.lean;
         mouth.ly = ty * TILT.lean;
       }
+      // Everything below is drawn on the canvases' own cadence.
+      if (!reduced && now - drawnAt < CANVAS_INTERVAL) return false;
+      drawnAt = now;
       // Where the floor mouth sits on the paper, which slides less than the portals.
+      // Only a resize redraws the paper out of turn: a lean is picked up on its
+      // next frame, so a phone's tilt never redraws it every frame.
       let lens = null;
       if (well) {
         lens = paperWell;
@@ -555,48 +567,44 @@ export default function LoadingPortal({ sceneRef, fallRef, wellRef, topRef, play
         lens.a = well.a;
         lens.b = well.b;
       }
-      const key = lens ? `${Math.round(lens.cx)},${Math.round(lens.cy)},${Math.round(lens.a)}` : '';
-      if (key !== paperKey || now - paperAt >= PAPER_INTERVAL) {
+      const key = well ? `${Math.round(well.cx)},${Math.round(well.cy)},${Math.round(well.a)}` : '';
+      const wind = Math.max(pulse, 0.8 * boost);
+      if (key !== paperKey || wind > PAPER_BUSY || now - paperAt >= PAPER_INTERVAL) {
         paper.setTransform(paperDpr, 0, 0, paperDpr, PAPER_PAD * paperDpr, PAPER_PAD * paperDpr);
         paper.clearRect(-PAPER_PAD, -PAPER_PAD, W + 2 * PAPER_PAD, H + 2 * PAPER_PAD);
-        drawPaper(paper, W, H, t, reduced ? 0 : 1, lens, Math.max(pulse, 0.8 * boost), translucent ? 0.84 : 1, paperDpr, PAPER_PAD, (now - mountedAt) / 1000);
+        drawPaper(paper, W, H, t, reduced ? 0 : 1, lens, wind, translucent ? 0.84 : 1, paperDpr, PAPER_PAD, (now - mountedAt) / 1000);
         paperAt = now;
         paperKey = key;
       }
       const spin = spinAngle(t) + (play?.spin ?? 0);
-      front.setTransform(dpr, 0, 0, dpr, 0, 0);
-      front.clearRect(0, 0, W, H);
-      if (reduced || now - vortexAt >= VORTEX_INTERVAL) {
-        vortexAt = now;
-        rimSpin = spin;
-        rimPulse = pulse;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, W, H);
-        const kickSince = play?.kickSince ?? Infinity;
-        // Behind the cube: both tunnels and their far lips. The cube is seen
-        // from above, so it falls in front of each mouth's far side.
-        if (top) {
-          drawHalo(ctx, top, pulse);
-          drawKickRing(ctx, top, kickSince, play?.kicks ?? 0);
-          // The ceiling tunnel recedes UP from its exit, not down like the floor.
-          ctx.save();
-          ctx.translate(0, top.cy * 2);
-          ctx.scale(1, -1);
-          drawFunnel(ctx, top, t, spin, pulse, false, boost);
-          ctx.restore();
-          drawRim(ctx, top, spin, pulse, 'back');
-          drawRim(ctx, top, spin, pulse, 'front');
-        }
-        if (well) {
-          drawKickRing(ctx, well, kickSince, play?.kicks ?? 0);
-          drawFunnel(ctx, well, t, spin, pulse, true, boost);
-          drawRim(ctx, well, spin, pulse, 'back');
-          drawMotes(ctx, well, t, true);
-        }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const kickSince = play?.kickSince ?? Infinity;
+      // Behind the cube: both tunnels and their far lips. The cube is seen
+      // from above, so it falls in front of each mouth's far side.
+      if (top) {
+        drawHalo(ctx, top, pulse);
+        drawKickRing(ctx, top, kickSince, play?.kicks ?? 0);
+        // The ceiling tunnel recedes UP from its exit, not down like the floor.
+        ctx.save();
+        ctx.translate(0, top.cy * 2);
+        ctx.scale(1, -1);
+        drawFunnel(ctx, top, t, spin, pulse, false, boost);
+        ctx.restore();
+        drawRim(ctx, top, spin, pulse, 'back');
+        drawRim(ctx, top, spin, pulse, 'front');
+      }
+      if (well) {
+        drawKickRing(ctx, well, kickSince, play?.kicks ?? 0);
+        drawFunnel(ctx, well, t, spin, pulse, true, boost);
+        drawRim(ctx, well, spin, pulse, 'back');
+        drawMotes(ctx, well, t, true);
       }
       // The upper rim must stay BEHIND the exiting cube. Only the floor's
       // near lip covers it; both cut lines can glow over the breaking surface.
-      if (well) drawRim(front, well, rimSpin, rimPulse, 'front');
+      front.setTransform(dpr, 0, 0, dpr, 0, 0);
+      front.clearRect(0, 0, W, H);
+      if (well) drawRim(front, well, spin, pulse, 'front');
       if (!reduced) {
         if (!cubePx) cubePx = fallRef?.current?.offsetHeight ?? 0;
         const through = crossing(t);
@@ -604,6 +612,7 @@ export default function LoadingPortal({ sceneRef, fallRef, wellRef, topRef, play
         if (well && t >= FALL.period) drawMembrane(front, well, cubePx * FALL.cut, through);
       }
       reveal();
+      return true;
     };
 
     const resize = () => {
@@ -612,7 +621,7 @@ export default function LoadingPortal({ sceneRef, fallRef, wellRef, topRef, play
       // in every animation frame. Cube and canvases translate by the same amount.
       top = measure(topRef, rect);
       well = measure(wellRef, rect);
-      vortexAt = -Infinity;
+      drawnAt = -Infinity;
       cubePx = fallRef?.current?.offsetHeight ?? 0;
       // The upper lip is behind the cube and extends past the interior cut,
       // so the first exposed stickers overlap the opening instead of sliding
@@ -647,23 +656,38 @@ export default function LoadingPortal({ sceneRef, fallRef, wellRef, topRef, play
     if (!observer) window.addEventListener('resize', resize);
 
     let still = 0;
+    let timer = 0;
     if (reduced) {
       // One still frame, redrawn now and then in case late webfonts move the wells.
       still = window.setInterval(() => draw(STILL_TIME, performance.now()), 500);
     } else {
+      // Ask the browser for a frame only when the canvases will draw in it, or
+      // every frame while the view is leaning (the slide is written per frame).
+      // Every frame a page asks for, the browser restyles each running CSS
+      // animation on the main thread and commits the cover's layers, even ones
+      // running on the compositor: asked for on every vsync, that was the whole
+      // cover's worth of work 60 or 120 times a second, on frames that drew
+      // nothing. Between canvas frames the cube still falls at the display's rate.
       const frame = (now) => {
+        let drew = false;
         if (!document.hidden) {
           fall ??= fallAnimation(fallRef?.current);
           const ms = fall?.currentTime;
           // CSSAnimation.currentTime does not include its negative start delay.
-          draw((typeof ms === 'number' ? ms : now - mountedAt) / 1000 + LOADING_START_PHASE, now);
+          drew = draw((typeof ms === 'number' ? ms : now - mountedAt) / 1000 + LOADING_START_PHASE, now);
         }
-        raf = requestAnimationFrame(frame);
+        if (!drew || playRef?.current?.tiltMoved) raf = requestAnimationFrame(frame);
+        else
+          timer = window.setTimeout(() => {
+            timer = 0;
+            raf = requestAnimationFrame(frame);
+          }, CANVAS_IDLE);
       };
       raf = requestAnimationFrame(frame);
     }
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
       window.clearInterval(still);
       observer?.disconnect();
       document.fonts?.removeEventListener?.('loadingdone', resize);

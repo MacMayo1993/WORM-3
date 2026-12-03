@@ -4,19 +4,21 @@
 
 // The tunnel the cube falls down: rounded-square hoops, one per sticker colour
 // in turn, rushing out from the shaft past the viewer. Each runs two beats, the
-// next a seventh of that behind, so one passes about every 0.6 s.
+// next a sixth of that behind, so one passes about every 0.67 s in each colour in turn.
 export const RING_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'white'];
-export const TUNNEL_RINGS = 7;
+export const TUNNEL_RINGS = 6;
 export const RING_SECONDS = 4;
 
 // The sticker storm: loose cube stickers streaming up past the falling cube, at
 // three depths. Far ones are small, faint and slow; near ones are big and fast
 // and pass in front of the scene, but only at the screen's sides, so they never
-// cross the shaft. Laid out from a fixed seed so every cover is the same.
+// cross the shaft. Laid out from a fixed seed so every cover is the same. Each
+// sticker is a composited layer of its own, so the counts stay small enough
+// for a phone.
 export const STORM_LAYERS = [
-  { depth: 'far', count: 12, size: 0.11, seconds: 6.5, opacity: 0.5, sides: false },
-  { depth: 'mid', count: 9, size: 0.19, seconds: 3.9, opacity: 0.8, sides: false },
-  { depth: 'near', count: 6, size: 0.34, seconds: 2.3, opacity: 0.95, sides: true }
+  { depth: 'far', count: 8, size: 0.11, seconds: 6.5, opacity: 0.5, sides: false },
+  { depth: 'mid', count: 6, size: 0.19, seconds: 3.9, opacity: 0.8, sides: false },
+  { depth: 'near', count: 4, size: 0.34, seconds: 2.3, opacity: 0.95, sides: true }
 ];
 
 function seeded(seed) {

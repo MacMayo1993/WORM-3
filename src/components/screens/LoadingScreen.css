@@ -197,9 +197,12 @@
   transition: width 0.3s ease;
 }
 
+/* Transform, not margin: a margin animation re-laid out and repainted the cover
+   on the main thread every frame, and committed all its layers with it. The
+   bead is 40% of the bar, so 250% of itself is the bar's whole width. */
 @keyframes wl-bar-slide {
-  0% { margin-left: -40%; }
-  100% { margin-left: 100%; }
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
 }
 
 /* Fade-out helper — parent toggles this to dissolve the cover when ready. */

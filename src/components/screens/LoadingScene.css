@@ -208,6 +208,14 @@
   animation-delay: calc(var(--wl-beat) - var(--wl-start-phase));
 }
 
+/* The viewer's lean (loadingPlay.js writes its `rotate`). It sits outside the
+   cube so a lean never touches an element with a running animation. */
+.wl-tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
 .wl-cube {
   position: absolute;
   inset: 0;
@@ -302,22 +310,19 @@
   75.63%, 100% { transform: translateY(calc(var(--wl-c) * -1)) rotateY(360deg); }
 }
 
-/* === Faces: black plastic cubies, a sticker inset on each === */
+/* === Faces: each one painted image (loadingCube.js), two layers a face ===
+   Every element in a CSS 3D context is a composited layer that a phone sorts and
+   redraws each frame, so a face is not a grid of sticker elements: its backing
+   is the face in its antipodal colours, and its own colours lie over it. No masks,
+   no per-sticker cards. The stickers' plastic, gloss and shade are in the images. */
 .wl-face {
   position: absolute;
   left: 0;
   top: var(--wl-c);
   width: 100%;
   height: var(--wl-c);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 1fr;
-  place-items: center;
   border-radius: calc(var(--wl-c) * 0.12);
-  /* Each cubie face is a rounded plastic square; the gaps between read as seams. */
-  background: #050506
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232c2c31'/%3E%3Cstop offset='1' stop-color='%23121214'/%3E%3C/linearGradient%3E%3Crect x='1' y='1' width='38' height='38' rx='5' fill='url(%23g)'/%3E%3C/svg%3E")
-    0 0 / var(--wl-c) var(--wl-c);
+  background: #050506 no-repeat 0 0 / 100% 100%;
   transform-style: preserve-3d;
   backface-visibility: hidden;
 }
@@ -332,24 +337,31 @@
 .wl-back { transform: rotateY(180deg) translateZ(var(--wl-half)); --wl-shade: 0.34; --wl-shade-far: 0; }
 .wl-left { transform: rotateY(-90deg) translateZ(var(--wl-half)); --wl-shade: 0.26; --wl-shade-far: 0.16; }
 .wl-top { transform: rotateX(90deg) translateZ(calc(var(--wl-c) / 2)); }
-.wl-bottom { transform: rotateX(-90deg) translateZ(calc(var(--wl-c) / 2)); --wl-shade: 0.4; }
 
-/* One static backing per stickered face fills the wells while the stickers
-   lift. Its rounded cells sit inside the resting stickers (84% of a cell),
-   preserving the plastic seams and leaving the interior cap plain black. */
-.wl-sticker-bed::before {
-  content: '';
+/* The face in its own colours. It squeezes shut onto its middle line to flip
+   the face antipodal (in the open after the second fall), and opens again to
+   flip it back after the fourth, as a flipped tile squeezes shut in the game.
+   The whole face flips together, when the wave down the cube reaches it. */
+.wl-own {
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  border-radius: inherit;
+  background: no-repeat 0 0 / 100% 100%;
   backface-visibility: hidden;
-  background: var(--wl-sc);
-  --wl-bed-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='4' y='4' width='32' height='32' rx='5' fill='white'/%3E%3C/svg%3E");
-  mask: var(--wl-bed-mask) 0 0 / var(--wl-c) var(--wl-c) repeat;
+  transform: translateZ(0.5px);
+  animation: wl-flip var(--wl-cycle) var(--wl-d, 0s) infinite backwards;
 }
 
-/* Light from the upper left: a shade over each face by where it points. */
-.wl-face::after {
+@keyframes wl-flip {
+  0%, 40.63% { transform: translateZ(0.5px) scaleY(1); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.4); }
+  42.81%, 90.63% { transform: translateZ(0.5px) scaleY(0); animation-timing-function: cubic-bezier(0.15, 0.6, 0.45, 1); }
+  92.81%, 100% { transform: translateZ(0.5px) scaleY(1); }
+}
+
+/* The top layer's strips carry their shade round with each half turn: a strip
+   swaps its light for that of the face opposite, and back. (Every other face
+   has its shade painted in.) */
+.wl-layer-top > .wl-face:not(.wl-cap)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -359,11 +371,6 @@
   transform: translateZ(1px);
   backface-visibility: hidden;
   pointer-events: none;
-}
-
-/* The top layer's strips carry their shade round with each half turn: a strip
-   swaps its light for that of the face opposite, and back. */
-.wl-layer-top > .wl-face:not(.wl-cap)::after {
   animation: wl-shade-turn var(--wl-cycle) infinite both;
 }
 
@@ -371,48 +378,6 @@
   0%, 16.46% { opacity: var(--wl-shade, 0); animation-timing-function: ease-in-out; }
   22.71%, 66.46% { opacity: var(--wl-shade-far, 0); animation-timing-function: ease-in-out; }
   72.71%, 100% { opacity: var(--wl-shade, 0); }
-}
-
-/* === Stickers: glossy, domed, and flipping to their antipodal colour ===
-   Each sticker is a two-sided card: its own colour on the front, the antipodal
-   face's colour on the back, so either side shows exactly when it faces you. */
-.wl-sticker {
-  position: relative;
-  width: 84%;
-  height: 84%;
-  transform: translateZ(0.5px);
-  transform-style: preserve-3d;
-  animation: wl-flip var(--wl-cycle) var(--wl-d, 0s) infinite backwards;
-}
-
-.wl-sticker::before,
-.wl-sticker::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 17%;
-  background: radial-gradient(120% 90% at 28% 16%, rgba(255, 255, 255, 0.6) 0 16%, rgba(255, 255, 255, 0) 46%),
-    linear-gradient(165deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 42%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 0.16)),
-    var(--wl-sc);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55), inset 0 -2px 3px rgba(0, 0, 0, 0.3);
-  backface-visibility: hidden;
-}
-
-.wl-sticker::after {
-  background-color: var(--wl-ac);
-  background-image: radial-gradient(120% 90% at 28% 16%, rgba(255, 255, 255, 0.6) 0 16%, rgba(255, 255, 255, 0) 46%),
-    linear-gradient(165deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 42%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 0.16));
-  transform: rotateX(180deg);
-}
-
-/* Pops off the face as it turns (never cutting into the cubie) and settles
-   antipodal side up, in the open after the second fall; the fourth turns it back. */
-@keyframes wl-flip {
-  0%, 40.63% { transform: translateZ(0.5px) rotateX(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.5); }
-  42.81% { transform: translateZ(calc(var(--wl-c) * 0.45)) rotateX(90deg); animation-timing-function: cubic-bezier(0.2, 0.5, 0.55, 1); }
-  45%, 90.63% { transform: translateZ(0.5px) rotateX(180deg); animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.5); }
-  92.81% { transform: translateZ(calc(var(--wl-c) * 0.45)) rotateX(270deg); animation-timing-function: cubic-bezier(0.2, 0.5, 0.55, 1); }
-  95%, 100% { transform: translateZ(0.5px) rotateX(360deg); }
 }
 
 /* The cube's shadow in the funnel: gone while the cube is inside the portals,
@@ -596,10 +561,11 @@
   box-sizing: border-box;
   border-radius: 24%;
   border: calc(var(--wl-cube) * 0.055) solid var(--wl-ring-c);
+  /* Keylines only: a blurred glow on a layer that grows 3.8x was the costliest
+     raster on the cover. */
   box-shadow:
     0 0 0 1.5px rgba(38, 55, 45, 0.3),
-    inset 0 0 0 1.5px rgba(38, 55, 45, 0.3),
-    0 0 calc(var(--wl-cube) * 0.3) var(--wl-ring-c);
+    inset 0 0 0 1.5px rgba(38, 55, 45, 0.3);
   opacity: 0;
   animation: wl-ring 4s linear infinite;
   will-change: transform, opacity;
@@ -665,7 +631,7 @@
   .wl-fall,
   .wl-cube,
   .wl-layer-top,
-  .wl-sticker,
+  .wl-own,
   .wl-layer-top > .wl-face:not(.wl-cap)::after,
   .wl-shadow,
   .wl-shock {
