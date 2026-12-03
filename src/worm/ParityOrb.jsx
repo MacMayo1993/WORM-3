@@ -8,6 +8,7 @@ import { createOrbBatches } from './orbBatches.js';
 import { PARITY_ORB_GEOMETRIES } from './parityOrbGeometries.js';
 import { getOrbMaterials, orbColorRoles } from './orbMaterials.js';
 import { createOrbVisibility } from './orbVisibility.js';
+import { ORB_HOVER, orbHopInto } from './orbHop.js';
 // src/worm/ParityOrb.jsx
 // Collectible parity orbs — crystal-core visual design with inner plasma,
 // dual-layer aura, electron halos, and type-system foundation for power-ups.
@@ -28,9 +29,6 @@ import { createOrbComets, stepCometHead, COMET_FADE_IN } from './orbComet.js';
 import { compileDistinct } from '../3d/compileDistinct.js';
 import { orbEntrance, orbEntranceT, orbWaveReach, orbWaveStart, orbRiseSeconds, orbRisePoseInto, orbRisePingInto } from './orbEntrance.js';
 
-// Orbs float this far above the tile surface so they're visible from any angle
-const HOVER_ABOVE = 0.28;
-
 const BOB_NORMALS = {
   PX: [1, 0, 0], NX: [-1, 0, 0],
   PY: [0, 1, 0], NY: [0, -1, 0],
@@ -48,6 +46,10 @@ const _head = new THREE.Vector3();
 const _rootInverse = new THREE.Matrix4();
 const _tile = new THREE.Vector3();
 const _tileNormal = new THREE.Vector3();
+const faceBasis = Object.fromEntries(Object.entries(BOB_NORMALS).map(([dir, normal]) => [
+  dir, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...normal)),
+]));
+const _hop = { hover: ORB_HOVER, width: 1, height: 1 };
 const _perk = { scale: 1, spin: 1 };
 const _beacon = {};
 const _rise = { sink: 0, scale: 1 };
@@ -153,7 +155,7 @@ function SingleOrbImpl({
       get poles()         { return poleRefs.current; },
       get styledBand()    { return styledBandRef.current; },
       timeOffset, shower, compact, cascade, reducedDetail, age: 0, reveal: null, arrived: !!cascade,
-      near: 0, spin: 0,
+      near: 0, spin: 0, hopIn: 0,
       // Run-start entrance (orbEntrance.js): waiting for the wave, how far out it
       // reaches this orb (-1 until the arrival starts), seconds risen so far.
       entering: false, reach: -1, risen: 0,
@@ -322,7 +324,6 @@ export default function ParityOrbs({
 
   const animMapRef = useRef(new Map());
   const orbRootRef = useRef();
-  const reducedMotion = useRef(prefersReducedMotion());
   // The arrival clock as last read, so a rising orb advances by its step, and the
   // run whose waiting orbs have been compiled.
   const entranceClockRef = useRef(0);
@@ -342,6 +343,7 @@ export default function ParityOrbs({
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     const game = useGameStore.getState();
+    const reducedMotion = prefersReducedMotion();
     // PiP renders a second camera: main-camera culling must not hide its orbs.
     const cull = !game.showAntipodalPiP;
     if (cull) visibility.begin(state.camera, orbRootRef.current);
@@ -349,7 +351,7 @@ export default function ParityOrbs({
     beacons.begin();
     comets.begin(orbRootRef.current);
     // The caustics under the gems hold still for reduced motion.
-    beacons.setTime(reducedMotion.current ? 0 : t);
+    beacons.setTime(reducedMotion ? 0 : t);
     // The worm's head in the orbs' own frame, so each orb can perk up as it nears.
     const focus = focusRef?.current;
     if (focus && orbRootRef.current) {
@@ -390,6 +392,17 @@ export default function ParityOrbs({
       // ── World position — glued to live cubie transform ─────────────────────
       const bn = BOB_NORMALS[dirKey] || BOB_NORMALS.PY;
       const { elevated } = refs;
+      // Keep the rise, rain and cascade as distinct entrances. Blend into the
+      // idle hop only after landing so they never snap to a random phase.
+      const hopOn = !isTunnelMode && !reducedMotion && refs.arrived &&
+        (!refs.cascade || refs.cascade.age >= CASCADE_FLIGHT);
+      refs.hopIn = hopOn ? Math.min(1, refs.hopIn + frameDelta * 5) : 0;
+      const hop = !isTunnelMode && refs.hopIn > 0
+        ? orbHopInto(_hop, t, timeOffset / (2 * Math.PI), refs.hopIn,
+          refs.shower || refs.compact || refs.reducedDetail)
+        : null;
+      const hover = hop?.hover ?? (ORB_HOVER + (isTunnelMode && !reducedMotion
+        ? Math.sin(time * 2.1) * (isTarget ? 0.13 : 0.06) : 0));
       const lSize = liveCubies.size;
       const cubie = (gridX >= 0 && liveCubies.refs && lSize > 0)
         ? liveCubies.refs[gridX * lSize * lSize + gridY * lSize + gridZ]
@@ -399,10 +412,8 @@ export default function ParityOrbs({
         _scratchBob.set(bn[0], bn[1], bn[2]).applyQuaternion(cubie.quaternion);
         _tileNormal.copy(_scratchBob);
         _tile.copy(cubie.position).addScaledVector(_scratchBob, SURFACE_OFFSET + BEACON_LIFT);
-        _scratchPos.copy(cubie.position).addScaledVector(_scratchBob, SURFACE_OFFSET + HOVER_ABOVE);
+        _scratchPos.copy(cubie.position).addScaledVector(_scratchBob, SURFACE_OFFSET + hover);
         if (elevated) _scratchPos.addScaledVector(_scratchBob, 1.2);
-        const bobAmt = Math.sin(time * 2.1) * (isTarget ? 0.13 : 0.06);
-        _scratchPos.addScaledVector(_scratchBob, bobAmt);
         group.position.copy(_scratchPos);
       } else {
         const base = wormMode && gridX >= 0
@@ -410,7 +421,7 @@ export default function ParityOrbs({
         const elevatedLift = wormMode && gridX >= 0 && elevated ? 1.2 : 0;
         _tileNormal.set(bn[0], bn[1], bn[2]);
         _tile.set(base[0], base[1], base[2]).addScaledVector(_tileNormal, BEACON_LIFT);
-        const _bob = elevatedLift + HOVER_ABOVE + Math.sin(time * 2.1) * (isTarget ? 0.13 : 0.06);
+        const _bob = elevatedLift + hover;
         group.position.set(
           base[0] + bn[0] * _bob,
           base[1] + bn[1] * _bob,
@@ -418,14 +429,14 @@ export default function ParityOrbs({
         );
       }
 
-      if (refs.cascade && refs.cascade.age < CASCADE_FLIGHT && !reducedMotion.current) {
+      if (refs.cascade && refs.cascade.age < CASCADE_FLIGHT && !reducedMotion) {
         const flight = refs.cascade.age / CASCADE_FLIGHT;
         const origin = refs.cascade.origin;
         if (!readLiveTile(origin, _cascadeOrigin, _cascadeNormal)) {
           _cascadeOrigin.fromArray(getSegmentWorldPos(origin, size, wormExpansion.amount));
           _cascadeNormal.set(...(BOB_NORMALS[origin.dirKey] || BOB_NORMALS.PY));
         }
-        _cascadeOrigin.addScaledVector(_cascadeNormal, HOVER_ABOVE);
+        _cascadeOrigin.addScaledVector(_cascadeNormal, ORB_HOVER);
         group.position.lerpVectors(_cascadeOrigin, group.position, 1 - (1 - flight) ** 2);
         group.position.addScaledVector(_tileNormal, Math.sin(Math.PI * flight) * 1.4);
       }
@@ -441,18 +452,18 @@ export default function ParityOrbs({
         else waiting++;
         arrival = Math.min(1, refs.risen / riseSeconds);
         if (arrival > 0 && arrival < 1) {
-          orbRisePoseInto(_rise, arrival, HOVER_ABOVE, reducedMotion.current);
+          orbRisePoseInto(_rise, arrival, ORB_HOVER, reducedMotion);
           group.position.addScaledVector(_tileNormal, -_rise.sink);
           riseScale = _rise.scale;
         }
       }
       if (refs.shower && arrival < 1) {
         if (!cubie) _scratchBob.set(...bn);
-        group.position.addScaledVector(_scratchBob, orbRainLift(arrival, reducedMotion.current));
+        group.position.addScaledVector(_scratchBob, orbRainLift(arrival, reducedMotion));
       }
       // Advance off-screen arrivals too: camera moves never replay the entrance.
       if (!refs.arrived) {
-        refs.reveal ??= createOrbReveal(group, { radius: (isTarget ? 0.75 : 0.6) * PARITY_ORB_SCALE, reducedMotion: reducedMotion.current });
+        refs.reveal ??= createOrbReveal(group, { radius: (isTarget ? 0.75 : 0.6) * PARITY_ORB_SCALE, reducedMotion: reducedMotion });
         refs.arrived = !refs.reveal.update(arrival);
         if (refs.arrived) refs.entering = false;
       }
@@ -469,14 +480,21 @@ export default function ParityOrbs({
       // accumulated phase so speeding it up never jumps the rotation.
       const nearTarget = focus && !refs.shower ? orbProximity(group.position.distanceTo(_head)) : 0;
       refs.near += (nearTarget - refs.near) * Math.min(1, frameDelta * 8);
-      orbPerkInto(_perk, refs.near, reducedMotion.current);
+      orbPerkInto(_perk, refs.near, reducedMotion);
       refs.spin += frameDelta * _perk.spin;
       const spinTime = refs.spin + timeOffset;
-      group.scale.setScalar(_perk.scale * riseScale);
+      const scale = _perk.scale * riseScale;
+      // Local Y is the tile's live normal, even during a layer turn.
+      if (!isTunnelMode) {
+        group.quaternion.copy(faceBasis[dirKey] ?? faceBasis.PY);
+        if (cubie) group.quaternion.premultiply(cubie.quaternion);
+      } else group.quaternion.identity();
+      if (hop) group.scale.set(scale * hop.width, scale * hop.height, scale * hop.width);
+      else group.scale.setScalar(scale);
       // Parity rings only on the orb the worm is closing on (orbRingScale): a full
       // board reads as gems on their bands. A target, and a shower orb still
       // falling, wear them whole.
-      const rings = isTarget || (refs.shower && !refs.arrived) ? 1 : orbRingScale(refs.near, reducedMotion.current);
+      const rings = isTarget || (refs.shower && !refs.arrived) ? 1 : orbRingScale(refs.near, reducedMotion);
 
       // Parse the gem's colour once per change, not every frame.
       if (refs.beaconHex !== refs.color) {
@@ -487,7 +505,7 @@ export default function ParityOrbs({
 
       // ── Tile beacon: which tile collects this orb, and the light its gem throws ──
       if (!refs.shower && !isTunnelMode) {
-        beaconPoseInto(_beacon, time, refs.near, arrival, reducedMotion.current);
+        beaconPoseInto(_beacon, time, refs.near, arrival, reducedMotion);
         // The caustic pool stands at full strength on every orb, far ones too:
         // it is how a board of gems reads as glass, not how the worm's next one does.
         beacons.add(_tile, _tileNormal, BEACON_DIAMETER * _beacon.ringScale, color, _beacon.ringIntensity,
@@ -495,7 +513,7 @@ export default function ParityOrbs({
         if (_beacon.pingVisible) beacons.add(_tile, _tileNormal, BEACON_DIAMETER * _beacon.pingScale, color, _beacon.pingIntensity);
         // A rising orb sends one ring out across its tile as it clears it.
         if (refs.entering) {
-          orbRisePingInto(_risePing, arrival, reducedMotion.current);
+          orbRisePingInto(_risePing, arrival, reducedMotion);
           if (_risePing.intensity > 0) beacons.add(_tile, _tileNormal, BEACON_DIAMETER * _risePing.scale, color, _risePing.intensity);
         }
       }
@@ -505,7 +523,7 @@ export default function ParityOrbs({
         core.rotation.y = spinTime * (isTarget ? 1.7 : 1.0);
         core.rotation.x = Math.sin(time * 1.4) * 0.2;
         // A slow breath, not a flutter: the old ±10% at 3.8 Hz read as jitter.
-        core.scale.setScalar(1 + Math.sin(time * (isTarget ? 5.2 : 2.4)) * (isTarget ? 0.18 : 0.05));
+        core.scale.setScalar(1 + Math.sin(time * (isTarget ? 5.2 : 2.4)) * (isTarget ? 0.18 : 0.025));
       }
 
       if (outline && core) {
@@ -523,12 +541,12 @@ export default function ParityOrbs({
 
       // ── Sphere body — gentle breathing pulse ───────────────────────────────
       if (shell) {
-        shell.scale.setScalar(1 + Math.sin(time * (isTarget ? 4.0 : 2.0)) * (isTarget ? 0.10 : 0.035));
+        shell.scale.setScalar(1 + Math.sin(time * (isTarget ? 4.0 : 2.0)) * (isTarget ? 0.10 : 0.02));
       }
 
       // ── Inner glow — pulses offset from outer glow ─────────────────────────
       if (innerGlow) {
-        innerGlow.material.opacity = (isTarget ? 0.28 : 0.18) + Math.sin(t * 3.8 + 1.2) * 0.07;
+        innerGlow.material.opacity = (isTarget ? 0.24 : 0.14) + Math.sin(t * 3.8 + 1.2) * 0.045;
         innerGlow.scale.setScalar(1 + Math.sin(time * 3.2) * 0.05);
       }
 
@@ -653,7 +671,7 @@ export default function ParityOrbs({
       // ── The comet round the band: the gem's colour, one side, two laps ─────
       if (refs.arrived && !refs.reducedDetail) {
         refs.cometIn = Math.min(1, (refs.cometIn ?? 0) + frameDelta / COMET_FADE_IN);
-        refs.cometHead = stepCometHead(refs.cometHead ?? timeOffset / Math.PI, frameDelta, refs.near, reducedMotion.current);
+        refs.cometHead = stepCometHead(refs.cometHead ?? timeOffset / Math.PI, frameDelta, refs.near, reducedMotion);
         comets.add(core, color, refs.cometHead, refs.cometIn * (0.75 + 0.25 * refs.near));
       }
       // Arriving parts dissolve in one common orb frame. Once formed, put the
