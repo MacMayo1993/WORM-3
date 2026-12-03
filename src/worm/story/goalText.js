@@ -47,7 +47,6 @@ const TASKS = [
   ['uniqueFusions', n => `make ${n} different fusions`],
   ['signatures', n => `use your ability ${times(n)}`],
   ['bombs', n => `disarm ${count(n, 'bomb')}`],
-  ['kills', n => `defeat ${count(n, 'enemy', 'enemies')}`],
 ];
 
 export function storyGoalText(level, character = null) {

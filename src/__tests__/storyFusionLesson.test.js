@@ -162,7 +162,6 @@ it.each(prefixLevels)('level $id rejects unrelated elements as substitutes for i
   const key = level.mechanics.uniqueElements ? 'uniqueElements' : 'elements';
   const order = p.elementOrder ?? STORY_ELEMENTS, count = level.mechanics[key], required = order.slice(0, count);
   p.mechanics = { ...level.mechanics };
-  sim.combat = { kills: level.mechanics.kills ?? 0 };
   p.collectedElements = new Set([...required.slice(0, -1), order[count]]);
   p.elements = new Set(p.collectedElements);
   const read = () => storyMetrics(sim, p, level, { size, rotationEpoch: 0, wormSessionOrbs: 0 }, [], 0);

@@ -70,7 +70,7 @@ function bindControls(){
 function filtered(){
  return pack.levels.filter(c=>{
   const l=c.config,m=l.mechanics??{},text=[l.id,l.title,l.kind,l.goal].join(' ').toLowerCase(),r=resultFor(l.id);
-  return (!search||text.includes(search.toLowerCase()))&&(!statusFilter||r?.status===statusFilter)&&(!questFilter||(questFilter==='elemental'&&(m.elementPickups||m.uniqueElements||m.elements||m.earthSprings||m.airJumps))||(questFilter==='explode'&&m.explodes)||(questFilter==='tunnel'&&['tunnel','collector','restore'].includes(l.kind))||(questFilter==='combat'&&(m.kills||m.bombs)));
+  return (!search||text.includes(search.toLowerCase()))&&(!statusFilter||r?.status===statusFilter)&&(!questFilter||(questFilter==='elemental'&&(m.elementPickups||m.uniqueElements||m.elements||m.earthSprings||m.airJumps))||(questFilter==='explode'&&m.explodes)||(questFilter==='tunnel'&&['tunnel','collector','restore'].includes(l.kind))||(questFilter==='combat'&&(l.enemyEncounters||m.bombs)));
  });
 }
 function renderList(){
