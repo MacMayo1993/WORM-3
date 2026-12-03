@@ -13,7 +13,8 @@ import { resetLiveRotation } from '../worm/liveRotation.js';
 import { STORY_ELEMENTS } from '../worm/story/elementGoals.js';
 
 // Every listed task at its target, settled on the surface.
-const completed = (level, extra = {}) => ({ alive: true, elapsed: 200, cuts: 0, peakLength: 300, remaining: 0,
+// Finished inside par (Chapter 1's levels are paced at 170 s), so a clean win is three stars.
+const completed = (level, extra = {}) => ({ alive: true, elapsed: Math.min(200, level.par - 10), cuts: 0, peakLength: 300, remaining: 0,
   tailClear: true, landed: true, rotationSettled: true,
   ...Object.fromEntries(storyChecklist(level).map(goal => [goal.key, goal.target])), orbs: Math.max(level.starOrbs ?? 0, level.orbs ?? 0), ...extra });
 function setup(id = 10) {
@@ -42,7 +43,7 @@ it('requires every final-level mechanic, a safe landing, settled healing and rot
   for (const key of ['alive', 'healSettled', 'landed', 'rotationSettled']) expect(storyOutcome(level, { ...won, [key]: false })).toBeNull();
   expect(storyOutcome(level, { ...won, elapsed: level.limit + 1 })).toBeNull();
 });
-it('stages the Stage 9 body on the 6x6 exterior and completes only with every bomb and enemy', () => {
+it('stages the Stage 9 body on the 6x6 exterior and completes only with its surround and ability tasks', () => {
   const { sim, level, p } = setup(9);
   expect(level.cubeSize).toBe(6);
   expect(p.cubies).toHaveLength(6);
@@ -59,8 +60,8 @@ it('stages the Stage 9 body on the 6x6 exterior and completes only with every bo
   expect(ttAt(sim.tileTrail, 1)).toBe('3,1,5,PZ');
   const won = completed(level);
   expect(storyOutcome(level, won)).toMatchObject({ stars: 3 });
-  expect(storyOutcome(level, { ...won, bombs: level.mechanics.bombs - 1 })).toBeNull();
-  expect(storyOutcome(level, { ...won, kills: level.mechanics.kills - 1 })).toBeNull();
+  expect(storyOutcome(level, { ...won, ringHeals: level.mechanics.ringHeals - 1 })).toBeNull();
+  expect(storyOutcome(level, { ...won, signatures: level.mechanics.signatures - 1 })).toBeNull();
 });
 it('counts completed boosts, double-jump landings and rocket landings once per episode', () => {
   const { sim, read } = setup(7);
@@ -118,20 +119,19 @@ it('tracks activation independently of pickup quantity, variety, and mastery fea
   expect(retry.collectedElements.size).toBe(0);
   expect(retry.mechanics.elementPickups).toBeUndefined();
 });
-it('finishes level eight with three collected elements without waiting for mastery', () => {
+it('finishes level eight with its two collected elements without waiting for mastery', () => {
   const { sim, p, level, read } = setup(8);
-  expect(level.mechanics).toEqual({ uniqueElements: 3 });
+  expect(level.mechanics).toEqual({ uniqueElements: 2 });
   p.powerDelay = 0; p.elementSupplyDelay = 0;
   expect(offerStoryPower(sim, p, level, level.cubeSize, p.cubies)).toBe(true);
   expect(sim.specials.map(o => o.type).sort()).toEqual([...STORY_ELEMENTS].sort());
   expect(read().elementPickups).toBeUndefined();
   const won = completed(level, { elapsed: 80 });
   recordStoryMechanic(p, 'elementPickups', 'water');
-  recordStoryMechanic(p, 'elementPickups', 'fire');
   expect(storyOutcome(level, { ...won, uniqueElements: read().uniqueElements })).toBeNull();
-  expect(nextStoryPower(p, level)).toBe('grass');
-  expect(sim.specials.some(o => o.type === 'grass')).toBe(true);
-  recordStoryMechanic(p, 'elementPickups', 'grass');
+  expect(nextStoryPower(p, level)).toBe('fire');
+  expect(sim.specials.some(o => o.type === 'fire')).toBe(true);
+  recordStoryMechanic(p, 'elementPickups', 'fire');
   expect(p.elements.size).toBe(0);
   expect(storyOutcome(level, { ...won, uniqueElements: read().uniqueElements })).not.toBeNull();
   expect(nextStoryPower(p, level)).toBeNull();

@@ -26,14 +26,14 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); state().clearDisparityGame(); delete globalThis.IS_REACT_ACT_ENVIRONMENT; });
 const show = props => act(() => root.render(<WormEntryScreen onComplete={complete} onCancel={cancel} initialSettings={{ colorScheme: 'classic', manifoldStyles: {1:'grass'}, wormSpeed: 3 }} {...props} />));
-it('launches the Chapter 1 siege and finale on 6x6', () => {
+it('launches the Chapter 1 surround lesson and finale on 6x6', () => {
   useGameStore.setState({ playerProgress: { ...newProgress(), wormStory: {
     stars: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 1])), claimed: {}
   } } });
   show({ initialPage: 'story' });
-  click('Under Siege'); click('Play again');
+  click('Hold Fast'); click('Play again');
   expect(complete.mock.lastCall[0]).toMatchObject({ storyLevel: 9, cubeSize: 6, megaMode: false });
-  expect(host.querySelector('[aria-label="Selected level"]').textContent).toContain(`defeat ${storyLevel(9).mechanics.kills} enemies`);
+  expect(host.querySelector('[aria-label="Selected level"]').textContent).toContain(`surround ${storyLevel(9).mechanics.ringHeals} tunnel to heal it`);
   click('Worm Ascendant'); click('Play level');
   expect(complete.mock.lastCall[0]).toMatchObject({ storyLevel: 10, cubeSize: 6 });
 });

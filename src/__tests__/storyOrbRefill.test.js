@@ -26,16 +26,17 @@ function setup(id = 6, character = 'glow') {
   return { size, sim, practice, state, refill, pulse, colors };
 }
 
-it('launches all ten Chapter 1 levels on 6x6 and gives the finale five achievable goals', () => {
+it('launches all ten Chapter 1 levels on 6x6 and gives the finale four achievable goals', () => {
   for (const level of WORM_STORY_LEVELS.slice(0, 10)) expect(storyLaunchSettings(level).cubeSize).toBe(6);
   const level = storyLevel(10);
+  // Chapter 1 asks for at most four tasks; its finale adds only the magnet.
   expect(storyChecklist(level).map(({ key, target }) => [key, target])).toEqual([
-    ['kills', 2], ['healed', 4], ['orbs', 30], ['rotations', 6],
+    ['magnetOrbs', 4], ['healed', 3], ['orbs', 22], ['rotations', 4],
   ]);
-  const metrics = { alive: true, elapsed: 200, cuts: 0, peakLength: 104, kills: 2, bodyLength: 80, healed: 4, orbs: 32, rotations: 6,
+  const metrics = { alive: true, elapsed: 150, cuts: 0, peakLength: 104, magnetOrbs: 4, bodyLength: 80, healed: 3, orbs: 24, rotations: 4,
     remaining: 0, tailClear: true, landed: true, rotationSettled: true };
   expect(storyOutcome(level, metrics)).toMatchObject({ stars: 3 });
-  for (const key of ['kills', 'healed', 'orbs', 'rotations']) expect(storyOutcome(level, { ...metrics, [key]: (key === 'orbs' ? level.orbs : metrics[key]) - 1 })).toBeNull();
+  for (const key of ['magnetOrbs', 'healed', 'orbs', 'rotations']) expect(storyOutcome(level, { ...metrics, [key]: (key === 'orbs' ? level.orbs : metrics[key]) - 1 })).toBeNull();
 });
 
 it.each(['glow', 'classic'])('keeps all six colors available after repeatedly exhausting the opening supply (%s)', character => {

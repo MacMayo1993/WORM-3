@@ -29,7 +29,7 @@ export const WORM_STORY_NARRATIVE = {
       'The crash knocked doors open. Jump onto a raised one and you’ll ride through the Core and out of its twin.',
       'Let’s find out which passages still hold. Don’t worry. They mostly hold.',
     ],
-    debrief: 'Five passages, five safe landings. You ride a tunnel like you were born in one. Technically, you were.',
+    debrief: 'Four passages, four safe landings. You ride a tunnel like you were born in one. Technically, you were.',
   },
   3: {
     briefing: [
@@ -44,47 +44,48 @@ export const WORM_STORY_NARRATIVE = {
       'The ship’s layers still turn by themselves. The crash jammed the gears on.',
       'In the war a turning layer could cut a worm in half. Watch the warning light, then get off the layer.',
     ],
-    debrief: 'Eight turns and you’re still in one piece. I’ll write that down. In my head. My head is a block.',
+    debrief: 'Six turns and you’re still in one piece. I’ll write that down. In my head. My head is a block.',
   },
   5: {
     briefing: [
       'Time for real repairs. Every open door has a twin, and they heal together.',
       'Carry the door’s color in, ride through, and let your whole tail clear the far side. Both tiles click home.',
     ],
-    debrief: 'Four doors healed from both ends. In the Plane, fixing the far side fixes this side too. Same place, two views.',
+    debrief: 'Three doors healed from both ends. In the Plane, fixing the far side fixes this side too. Same place, two views.',
   },
   6: {
     briefing: [
       'This is the navigation deck, and every door on it is open.',
       'Heal them all and the Flip Cube can find north again. Or whatever north is in a world with two of everything.',
+      'One new trick for the high spots: press jump again in midair for a second jump. Land it clean.',
     ],
     debrief: 'Navigation is back online. It’s pointing two ways at once. That’s normal. For me.',
   },
   7: {
     briefing: [
       'During the war I ferried Healer Corps medics to the front. They traveled light and fast.',
-      'Their gear is still in the hold: a speed burst, a second jump, a rocket, a magnet. Try everything. Land everything.',
+      'Their gear is still in the hold: a speed burst and a rocket. Try both. Land everything.',
     ],
     debrief: 'You’d have made the Healer Corps. Their motto was “Patch fast, land soft.” You did both.',
   },
   8: {
     briefing: [
-      'Start with three kinds of Plane weather: water, fire and earth. Collect one of each.',
-      'Water builds speed and fire leaves a hot trail. Earth is the green mountain: land to plant a spring pad, then jump from it.',
+      'Start with two kinds of Plane weather: water and fire. Collect one of each.',
+      'Water builds speed and fire leaves a hot trail. There are more kinds out there. We’ll meet them.',
     ],
     debrief: 'Weather back in its jars. Well, in you. You’re a kind of jar.',
   },
   9: {
     briefing: [
-      'Uh-oh. War leftovers. Rift crawlers from the Longhaul came aboard in the crash, and a bomb is still ticking.',
-      'Grow long enough to wrap a door and it heals without a toll. Wrap a bomb and it fizzles. Bite back if something bites you.',
+      'Uh-oh. Rift crawlers from the Longhaul came aboard in the crash. They’re hiding below decks for now, so let’s make the hold safe.',
+      'Grow long enough to wrap a door and it heals without a toll. And use your own trick: every worm has one.',
     ],
-    debrief: 'Deck secure. Those crawlers weren’t strays, though. They were guarding something.',
+    debrief: 'Hold secure. There are crawler tracks by every door, though. Those crawlers were guarding something.',
   },
   10: {
     briefing: [
-      'One more deck before the lower levels. Get long, heal the doors, clear out the guards.',
-      'And partner? Look at the door hinges as you pass.',
+      'One more deck before the lower levels. Get long and heal the doors while the gears turn.',
+      'The last piece of Corps gear is the magnet: it pulls in orbs you can’t reach. And partner? Look at the door hinges as you pass.',
     ],
     debrief: 'See the hinges? Bite marks. On the inside. Those crawlers chewed these doors open from inside the ship.',
   },
@@ -143,6 +144,7 @@ export const WORM_STORY_NARRATIVE = {
     briefing: [
       'The explode orb pulls the whole ship apart for a while. Healers used it to slip between the pieces.',
       'The pieces separate, but twins stay connected. Keep crawling until it snaps back.',
+      'War leftovers ended up here too: a bomb is still ticking. Wrap it with your body and it fizzles.',
     ],
     debrief: 'Pieces apart, twins together. Breaking the surface never broke the connections. Both clans forgot that in the war.',
   },
@@ -156,6 +158,7 @@ export const WORM_STORY_NARRATIVE = {
   20: {
     briefing: [
       'The summit deck, where every route meets. If anything is sealed inside this ship, it’s under here.',
+      'The Longhaul’s rift crawlers finally came out to guard it. Bite back if something bites you.',
       'Use everything you’ve learned. I’ll keep an eye on the Core. Both eyes. All my eyes.',
     ],
     debrief: 'The routes were sealed from the inside, and they all point at the Core. Partner, somebody did that on purpose.',

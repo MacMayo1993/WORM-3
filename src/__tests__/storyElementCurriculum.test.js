@@ -16,14 +16,15 @@ function setup(id) {
   return { level, sim, p, read };
 }
 
-it('requires Earth in the opening collection lesson, even after duplicate or unrelated pickups', () => {
+// Level 8 teaches Water and Fire; Earth has its own lesson at level 13.
+it('requires Fire in the opening collection lesson, even after duplicate or unrelated pickups', () => {
   const { level, p, read } = setup(8);
-  for (const type of ['water', 'fire', 'fire', 'air']) recordStoryMechanic(p, 'elementPickups', type);
+  for (const type of ['water', 'water', 'air']) recordStoryMechanic(p, 'elementPickups', type);
+  expect(read().uniqueElements).toBe(1);
+  expect(nextStoryPower(p, level)).toBe('fire');
+  recordStoryMechanic(p, 'elementPickups', 'fire');
   expect(read().uniqueElements).toBe(2);
-  expect(nextStoryPower(p, level)).toBe('grass');
-  recordStoryMechanic(p, 'elementPickups', 'grass');
-  expect(read().uniqueElements).toBe(3);
-  expect(level.goal).toContain('water, fire and earth');
+  expect(level.goal).toContain('water and fire');
 });
 
 it.each([[13, 'grass', 'earthSprings'], [17, 'air', 'airJumps']])('level %i teaches %s as an explicit action lesson', (id, type, key) => {

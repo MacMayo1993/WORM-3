@@ -57,7 +57,7 @@ describe('Story deals its elements per attempt', () => {
   it('says the elements are random before a run, and names fixed ones', () => {
     expect(storyLevel(27).goal).toContain('use 3 random elements');
     expect(storyChecklist(storyLevel(30)).find(g => g.key === 'uniqueElements').label).toBe('Collect 3 random elements');
-    expect(storyLevel(8).goal).toContain('collect 3 different elements (water, fire and earth)');
+    expect(storyLevel(8).goal).toContain('collect 2 different elements (water and fire)');
     expect(storyLevel(64).goal).toContain('collect all 6 different elements');
   });
 

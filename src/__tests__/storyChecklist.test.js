@@ -1,11 +1,12 @@
 import { it, expect } from 'vitest';
 import { WORM_STORY_LEVELS, storyLevel, storyChecklist, storyOutcome } from '../worm/story/levels.js';
 
-it('shows every level-seven task separately and checks only completed work', () => {
-  const level = storyLevel(7);
-  const goals = storyChecklist(level, { boosts: 3, doubleJumps: 1, rockets: 0, magnetOrbs: 4, orbs: 12, healed: 1 });
-  expect(goals.map(g => g.key)).toEqual(['boosts', 'doubleJumps', 'rockets', 'magnetOrbs', 'healed', 'orbs']);
-  expect(goals.filter(g => g.done).map(g => g.key)).toEqual(['boosts', 'magnetOrbs']);
+// Level 17 is the campaign's first six-task level (Chapter 1 asks for at most four).
+it('shows every level-seventeen task separately and checks only completed work', () => {
+  const level = storyLevel(17);
+  const goals = storyChecklist(level, { boosts: 2, doubleJumps: 1, rockets: 0, airJumps: 1, orbs: 12, healed: 1 });
+  expect(goals.map(g => g.key)).toEqual(['boosts', 'doubleJumps', 'rockets', 'airJumps', 'healed', 'orbs']);
+  expect(goals.filter(g => g.done).map(g => g.key)).toEqual(['boosts', 'airJumps']);
   expect(storyChecklist(level).every(g => g.value === 0 && !g.done)).toBe(true);
 });
 it.each(WORM_STORY_LEVELS)('matches the completion requirements for level $id', level => {
