@@ -12,7 +12,9 @@ void main() {
   vPortalPosition = (modelMatrix * portalPosition).xyz;
 }`;
 
-export function withPortalCutout(material, uniforms, distanceGLSL, key, rim = false) {
+// `surface` is GLSL run after the surface's own colour is written (it may read
+// vPortalPosition and change gl_FragColor).
+export function withPortalCutout(material, uniforms, distanceGLSL, key, rim = false, surface = '') {
   if (material.userData.portalCutout === uniforms) return material;
   const patch = shader => {
     Object.assign(shader.uniforms, uniforms);
@@ -30,6 +32,7 @@ void main() {
   float pearl = 1.0 - smoothstep(0.0, 0.14, portalGap);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.97, 1.0), pearl * 0.96);
   ` : rim ? 'gl_FragColor.rgb += vec3(0.28, 0.55, 0.65) * (1.0 - smoothstep(0.0, 0.012, portalGap));' : ''}
+  ${surface}
 }`;
   };
   if (material.isShaderMaterial) patch(material);

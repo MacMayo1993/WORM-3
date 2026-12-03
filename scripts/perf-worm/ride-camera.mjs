@@ -64,6 +64,11 @@ try {
   if (args.route) {
     await page.evaluate(route => window.__store.setState(s => ({ settings: { ...s.settings, wormTunnelRoute: route } })), String(args.route));
   }
+  // --camera=steady|stationary: watch the ride from outside the cube
+  // (Settings → Camera), where the shell turns to glass (src/3d/rideXray.js).
+  if (args.camera) {
+    await page.evaluate(mode => window.__store.setState(s => ({ settings: { ...s.settings, wormCameraMode: mode } })), String(args.camera));
+  }
   await page.waitForTimeout(2500);
   if (args.attrib) {
     await page.evaluate(`(${fs.readFileSync(path.join(root, 'scripts/perf-worm/inpage.js'), 'utf8')})()`);
