@@ -1,6 +1,7 @@
 import { bumpTileRolls } from './tileStyleIdentity.js';
 import { tunnelState } from '../worm/tunnelProgressBridge.js';
 import { createExteriorPortals, exteriorPortalWarmupMaterial } from './exteriorPortals.js';
+import { rideXrayAmount, rideXrayTarget, stepRideXray } from './rideXray.js';
 import { megaChassisLayout } from './megaChassis.js';
 import { CubieBodyBatchProvider } from './CubieBodyBatches.jsx';
 import { wormExpansion, currentExplosion, rescaleExpandedCubies } from '../worm/wormExpansion.js';
@@ -165,10 +166,14 @@ const CubeAssembly = React.memo(({
   useLayoutEffect(() => () => exteriorPortals.dispose(), [exteriorPortals]);
   // Cube/style commits refresh materials, without scanning the scene each frame.
   useLayoutEffect(() => { exteriorPortals.apply(exteriorRef.current); });
-  useFrame(({ camera }) => {
+  const rideXray = useRef(0);
+  useFrame(({ camera }, delta) => {
     const state = useGameStore.getState();
     exteriorPortals.update(state.wormHealerMode ? tunnelState.portalTunnel : null, size, wormExpansion.amount,
       state.wormHealerMode ? tunnelState.fallOpening : null);
+    // A ride watched from outside sees through the shell to the core (rideXray.js).
+    rideXray.current = stepRideXray(rideXray.current, rideXrayTarget(state, tunnelState), delta);
+    exteriorPortals.xray(rideXrayAmount(rideXray.current), camera.position);
     tunnelState.mouthGlow = state.wormHealerMode && state.wormAlive &&
       ['entering', 'exiting', 'windout'].includes(state.wormPhase)
       ? tunnelMouthGlow(camera.position, tunnelState.portalTunnel, size, wormExpansion.amount) : 0;
