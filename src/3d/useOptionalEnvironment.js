@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { EquirectangularReflectionMapping, LinearSRGBColorSpace } from 'three';
+import { DataTexture, DefaultLoadingManager, EquirectangularReflectionMapping, LinearFilter, LinearSRGBColorSpace } from 'three';
 import { RGBELoader, EXRLoader } from 'three-stdlib';
+import { environmentExtension } from '../workers/environmentDecode.js';
 
 // drei's suspending loader is not used for optional scenery: a failed
 // useLoader request is rethrown during rendering, which reports a browser error
@@ -22,17 +23,96 @@ export const presetUrl = preset => {
 };
 const resources = new Map();
 
+function loadOnMainThread(url) {
+  const extension = environmentExtension(url);
+  const Loader = extension === 'hdr' ? RGBELoader : extension === 'exr' ? EXRLoader : null;
+  if (!Loader) return Promise.reject(new Error(`Unsupported environment file: ${url}`));
+  return new Loader().loadAsync(url);
+}
+
+// Decoding a DWAA panorama took about two seconds of a phone's main thread and
+// froze the loading cover halfway through, so maps are fetched and decoded in
+// a worker (environmentWorker.js). Where no worker can start (tests, a browser
+// without module workers, a worker that dies) the main thread loads as before.
+// The worker is closed once it has sat idle for WORKER_IDLE_MS.
+export const WORKER_IDLE_MS = 20000;
+const decoder = { worker: null, broken: false, jobs: new Map(), next: 0, idle: 0 };
+
+function stopWorker(broken) {
+  clearTimeout(decoder.idle);
+  decoder.worker?.terminate();
+  decoder.worker = null;
+  if (broken) decoder.broken = true;
+  const jobs = [...decoder.jobs.values()];
+  decoder.jobs.clear();
+  for (const job of jobs) job.fallback();
+}
+
+function startWorker() {
+  if (decoder.worker || decoder.broken) return decoder.worker;
+  if (typeof Worker === 'undefined') return null;
+  try {
+    const worker = new Worker(new URL('../workers/environmentWorker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      const job = decoder.jobs.get(data.id);
+      if (!job) return;
+      decoder.jobs.delete(data.id);
+      if (!decoder.jobs.size) decoder.idle = setTimeout(() => stopWorker(false), WORKER_IDLE_MS);
+      if (data.error) job.reject(new Error(data.error));
+      else job.resolve(data.texData);
+    };
+    worker.onerror = event => {
+      event?.preventDefault?.();
+      stopWorker(true);
+    };
+    decoder.worker = worker;
+  } catch {
+    decoder.broken = true;
+  }
+  return decoder.worker;
+}
+
+// The fields each loader's own load() sets on its DataTexture.
+function environmentTexture({ width, height, data, format, type, flipY }) {
+  const texture = new DataTexture(data, width, height, format, type);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = false;
+  texture.flipY = flipY;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function loadEnvironment(url) {
+  const worker = startWorker();
+  if (!worker) return loadOnMainThread(url);
+  // The scene's loading cover waits on drei's progress, which counts the items
+  // of three's default loading manager, so the worker's file is counted there
+  // just as the main-thread loader's own fetch would be.
+  const manager = DefaultLoadingManager;
+  manager.itemStart(url);
+  return new Promise((resolve, reject) => {
+    const id = ++decoder.next;
+    clearTimeout(decoder.idle);
+    decoder.jobs.set(id, {
+      resolve: texData => { manager.itemEnd(url); resolve(environmentTexture(texData)); },
+      reject: error => { manager.itemError(url); manager.itemEnd(url); reject(error); },
+      // Start the main-thread load before ending this item, so the count never
+      // touches zero and lifts the cover early.
+      fallback: () => { const load = loadOnMainThread(url); manager.itemEnd(url); load.then(resolve, reject); }
+    });
+    let href = url;
+    try { href = new URL(url, globalThis.location?.href).href; } catch { /* already absolute */ }
+    worker.postMessage({ id, url: href });
+  });
+}
+
 function acquire(url) {
   let resource = resources.get(url);
   if (!resource) {
     resource = { users: 0, texture: null, disposed: false, releaseTimer: null };
     resources.set(url, resource);
-    resource.promise = Promise.resolve().then(() => {
-      const extension = url.split('?')[0].split('.').at(-1).toLowerCase();
-      const Loader = extension === 'hdr' ? RGBELoader : extension === 'exr' ? EXRLoader : null;
-      if (!Loader) throw new Error(`Unsupported environment file: ${url}`);
-      return new Loader().loadAsync(url);
-    }).then(texture => {
+    resource.promise = Promise.resolve().then(() => loadEnvironment(url)).then(texture => {
       if (resource.disposed) { texture.dispose(); return null; }
       texture.mapping = EquirectangularReflectionMapping;
       texture.colorSpace = LinearSRGBColorSpace;
