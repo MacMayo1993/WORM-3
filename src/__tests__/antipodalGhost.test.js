@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import fs from 'node:fs';
 import * as THREE from 'three';
-import { createAntipodalGhost, ghostEligible, ghostMaterials, ghostTwinOn, GHOST_HIDDEN_PHASES } from '../worm/healerWorm/antipodalGhost.js';
+import { createAntipodalGhost, ghostEligible, ghostMaterials, ghostTwinOn, GHOST_NEAR_CULL, GHOST_NEAR_FADE } from '../worm/healerWorm/antipodalGhost.js';
 import { DEFAULT_SETTINGS } from '../utils/colorSchemes.js';
 
 const box = () => new THREE.BoxGeometry(0.2, 0.2, 0.2);
@@ -96,7 +97,7 @@ describe('the antipodal ghost', () => {
     head.material.visible = false;
     ghost.sync(group);
     expect(ghost.proxies.get(head).visible).toBe(false);
-    // Hidden by the setting or a ride, faded with the fall, absent without a worm.
+    // Hidden by the setting, faded with the fall, absent without a worm.
     ghost.sync(group, { show: false });
     expect(ghost.root.visible).toBe(false);
     ghost.sync(group, { opacity: 0 });
@@ -135,11 +136,39 @@ describe('the antipodal ghost', () => {
     expect(proxyDispose).not.toHaveBeenCalled();
   });
 
-  it('is on by default, off when the player turns it off, and waits out tunnel rides', () => {
+  it('is on by default and off when the player turns it off', () => {
     expect(ghostTwinOn(DEFAULT_SETTINGS)).toBe(true);
     expect(ghostTwinOn(undefined)).toBe(true);
     expect(ghostTwinOn({ wormGhostTwin: false })).toBe(false);
-    expect(['windup', 'entering', 'tunnel', 'exiting', 'windout'].every(phase => GHOST_HIDDEN_PHASES.has(phase))).toBe(true);
-    expect(GHOST_HIDDEN_PHASES.has('crawling')).toBe(false);
+  });
+
+  it('rides tunnels without filling the ride\'s lens', () => {
+    // A solved cube's ride is a diameter, and the ghost rides it the other way:
+    // a head diving down the z axis reflects to one coming up it from the far side.
+    const { group, head } = wormGroup();
+    head.position.set(0, 0, -0.75); // the face group is at z 1.5: the head is at z 0.75, inside the cube
+    group.updateMatrixWorld(true);
+    const ghost = createAntipodalGhost();
+    ghost.sync(group);
+    const at = new THREE.Vector3().setFromMatrixPosition(drawn(ghost.proxies.get(head)).matrixWorld);
+    expect(at.distanceTo(new THREE.Vector3(0, 0, -0.75))).toBeCloseTo(0);
+    // Nothing in the ghost asks which phase the worm is in.
+    const component = fs.readFileSync('src/worm/healerWorm/AntipodalGhost.jsx', 'utf8');
+    expect(component).not.toMatch(/phase/i);
+    // Close to the camera a part is dropped whole and its fragments fade out;
+    // the chase and twin cameras are several units away, past both.
+    const { mesh, instanced, uniforms } = ghostMaterials();
+    for (const material of [mesh, instanced]) {
+      expect(material.vertexShader).toMatch(/centre = instanceMatrix \* centre/);
+      expect(material.vertexShader).toMatch(/< uNearCull\) gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\)/);
+      expect(material.fragmentShader).toMatch(/smoothstep\(uNearFade\.x, uNearFade\.y, length\(vViewPos\)\)/);
+    }
+    expect(uniforms.uNearCull.value).toBe(GHOST_NEAR_CULL);
+    expect(uniforms.uNearFade.value.toArray()).toEqual(GHOST_NEAR_FADE);
+    // A ghost bead (radius under 0.15) is gone before its surface reaches the
+    // lens, and fully faded in well inside a 3×3 cube's half-width.
+    expect(GHOST_NEAR_CULL).toBeGreaterThan(0.15);
+    expect(GHOST_NEAR_FADE[0]).toBeGreaterThanOrEqual(GHOST_NEAR_CULL);
+    expect(GHOST_NEAR_FADE[1]).toBeLessThan(1.5);
   });
 });

@@ -16,6 +16,17 @@
 // matrix and picks the winding from the determinant, so the ghost is exact on
 // the frame it is drawn and its mirrored faces still cull the right way.
 //
+// It rides tunnels too. A ride runs from a tile to its twin, so on a solved
+// cube the route is a diameter and its reflection is the same band reversed:
+// the ghost dives into the far mouth as you dive into yours and the two heads
+// meet at the core's centre. That puts it in front of the ride's lens, so a
+// part whose centre comes within GHOST_NEAR_CULL of the camera is dropped whole
+// (never sliced open by the near plane) and every fragment fades out inside
+// GHOST_NEAR_FADE; from anywhere else (the chase camera, the twin camera) the
+// ghost is far beyond both. On a scrambled cube or a trefoil ride the reflected
+// route is the mirror of yours, not a band, and the ghost goes through walls.
+// The mirror room's capture sees MIRROR_LAYER only, so the ghost is not in it.
+//
 // Render-only: nothing here reads or writes the sim. Proxies are never
 // disposed: their geometry and instance buffers belong to the worm, and
 // disposing an InstancedMesh frees its instance buffer on the GPU.
@@ -25,8 +36,10 @@ import * as THREE from 'three';
 /** Whether the player wants the ghost (Pause → Settings → Ghost twin; on by default). */
 export const ghostTwinOn = settings => settings?.wormGhostTwin !== false;
 
-/** Worm phases in which the head is in a tunnel ride; the ghost waits outside. */
-export const GHOST_HIDDEN_PHASES = new Set(['windup', 'entering', 'tunnel', 'exiting', 'windout']);
+/** A ghost part whose centre is this close to the camera is not drawn at all. */
+export const GHOST_NEAR_CULL = 0.2;
+/** Ghost fragments fade in from the first distance to the second from the camera. */
+export const GHOST_NEAR_FADE = [0.25, 0.7];
 
 /** Meshes under the worm that are not the worm: the contact pool it casts on the tiles. */
 export const GHOST_SKIP_NAMES = new Set(['worm-contact-shadow']);
@@ -37,19 +50,25 @@ export const GHOST_CORE = '#4f9dff';
 export const GHOST_RIM = '#f2fbff';
 
 const VERTEX = /* glsl */ `
+uniform float uNearCull;
 varying vec3 vNormalV;
 varying vec3 vViewPos;
 void main() {
   vec4 local = vec4(position, 1.0);
+  vec4 centre = vec4(0.0, 0.0, 0.0, 1.0);
   vec3 n = normal;
   #ifdef USE_INSTANCING
     local = instanceMatrix * local;
+    centre = instanceMatrix * centre;
     n = mat3(instanceMatrix) * n;
   #endif
   vec4 mv = modelViewMatrix * local;
   vNormalV = normalMatrix * n;
   vViewPos = mv.xyz;
   gl_Position = projectionMatrix * mv;
+  // A part on top of the lens (a tunnel ride's camera, with the ghost riding
+  // the band towards it) is dropped whole: every vertex leaves the clip volume.
+  if (length((modelViewMatrix * centre).xyz) < uNearCull) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
 
@@ -57,6 +76,7 @@ const FRAGMENT = /* glsl */ `
 uniform vec3 uCore;
 uniform vec3 uRim;
 uniform float uOpacity;
+uniform vec2 uNearFade;
 varying vec3 vNormalV;
 varying vec3 vViewPos;
 void main() {
@@ -64,7 +84,8 @@ void main() {
   // A part without normals reads as facing the lens: core only, no rim.
   vec3 n = dot(vNormalV, vNormalV) > 1e-8 ? normalize(vNormalV) : view;
   float rim = pow(1.0 - abs(dot(n, view)), 2.0);
-  gl_FragColor = vec4(mix(uCore, uRim, rim), uOpacity * mix(0.34, 0.92, rim));
+  float nearFade = smoothstep(uNearFade.x, uNearFade.y, length(vViewPos));
+  gl_FragColor = vec4(mix(uCore, uRim, rim), uOpacity * nearFade * mix(0.34, 0.92, rim));
   #include <colorspace_fragment>
 }
 `;
@@ -83,6 +104,8 @@ export function ghostMaterials() {
     uCore: { value: new THREE.Color(GHOST_CORE) },
     uRim: { value: new THREE.Color(GHOST_RIM) },
     uOpacity: { value: 1 },
+    uNearCull: { value: GHOST_NEAR_CULL },
+    uNearFade: { value: new THREE.Vector2(...GHOST_NEAR_FADE) },
   };
   const make = name => new THREE.ShaderMaterial({
     name, uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT,
