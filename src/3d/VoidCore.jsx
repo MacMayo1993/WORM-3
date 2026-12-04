@@ -1,4 +1,5 @@
 import { usesWormRideCamera } from '../worm/wormCameraMode.js';
+import { rideXrayAmount, rideXrayTarget, stepRideXray } from './rideXray.js';
 import { tunnelCoreClipUniforms } from '../manifold/tunnelCoreClip.js';
 /**
  * VoidCore
@@ -36,7 +37,7 @@ import { compactBodyGeometry } from './glassViewQuality.js';
 import { CLASSIC_BODY_SIZE } from './cubeViewStyles.js';
 import { createCoreTileStyle } from './coreTileStyle.js';
 import { withPortalCutout } from './portalCutout.js';
-import { makeCorePassage, updateCorePassage, updateCoreSightline, coreRoomCutoutGLSL, CORE_MIRROR_HALF, coreOpeningRadius } from './corePassage.js';
+import { makeCorePassage, updateCorePassage, updateCoreSightline, coreGlassRoomGLSL, coreGlassSurfaceGLSL, CORE_MIRROR_HALF, coreOpeningRadius } from './corePassage.js';
 import { mirrorSubjects, warmMirrorPrograms, addMirrorSubject } from './mirrorSubjects.js';
 import { updateCoreChamberLight } from './coreChamberLight.js';
 import { createCoreMirrorRoom, createCoreMirrorProbe } from './coreMirrorRoom.js';
@@ -112,9 +113,9 @@ function VoidCore({ cubieRefs = null }) {
   const parts = useMemo(() => ({
     body: new THREE.BoxGeometry(CLASSIC_BODY_SIZE, CLASSIC_BODY_SIZE, CLASSIC_BODY_SIZE),
     chromeMaterial: withPortalCutout(createCoreStickerMaterial(glow, isMobile, true),
-      passage.uniforms, coreRoomCutoutGLSL, 'core-room'),
+      passage.uniforms, coreGlassRoomGLSL, 'core-glass-room', false, coreGlassSurfaceGLSL),
     stickerMaterial: withPortalCutout(createCoreStickerMaterial(glow, isMobile),
-      passage.uniforms, coreRoomCutoutGLSL, 'core-room')
+      passage.uniforms, coreGlassRoomGLSL, 'core-glass-room', false, coreGlassSurfaceGLSL)
   }), [glow, passage]);
   useEffect(() => () => Object.values(parts).forEach(p => p.dispose()), [parts]);
   // The core holds the whole N×N again: compact rounding where the board's own
@@ -136,7 +137,7 @@ function VoidCore({ cubieRefs = null }) {
   let bodyMaterial = looks.bodies.get(mode);
   if (!bodyMaterial) {
     bodyMaterial = withPortalCutout(createCoreBodyMaterial(isMobile, mode),
-      passage.uniforms, coreRoomCutoutGLSL, 'core-room');
+      passage.uniforms, coreGlassRoomGLSL, 'core-glass-room', false, coreGlassSurfaceGLSL);
     looks.bodies.set(mode, bodyMaterial);
   }
   const antiverse = useMemo(() => createAntiverse(size), [size]);
@@ -167,7 +168,7 @@ function VoidCore({ cubieRefs = null }) {
       if (!look) {
         look = { geometry: new THREE.PlaneGeometry(CORE_STICKER, CORE_STICKER),
           material: withPortalCutout(createCoreTileStyle(style, color, antipode, tunnelCoreScale(size)),
-            passage.uniforms, coreRoomCutoutGLSL, 'core-room') };
+            passage.uniforms, coreGlassRoomGLSL, 'core-glass-room', false, coreGlassSurfaceGLSL) };
         looks.styles.set(lookKey, look);
       }
       byColor.set(id, { key, id, style, ...look });
@@ -219,6 +220,7 @@ function VoidCore({ cubieRefs = null }) {
       layoutDirty: true, flash: 0, flashTiles: [], tint: LIGHT_BASE.clone(), tintMix: 0,
       seenPulse: useGameStore.getState().flipPulse?.at ?? null,
       zoom: 1, rideId: null, through: false, inside: false, departed: false, release: 0, limit: 1,
+      xray: 0,
       dock: new THREE.Vector3(), normal: new THREE.Vector3()
     };
   }
@@ -351,6 +353,11 @@ function VoidCore({ cubieRefs = null }) {
       zoomRef.current.position.copy(f.dock).multiplyScalar(1 - f.zoom);
     }
     passage.uniforms.uPassageRadius.value = coreOpeningRadius(size, f.zoom);
+    // Uniform-only transition; internal cameras must not inherit the exterior fade.
+    f.xray = !wormMode || usesWormRideCamera(state.settings) ? 0
+      : stepRideXray(f.xray, rideXrayTarget(state, tunnelState), rawDt);
+    passage.uniforms.uCoreXray.value = rideXrayAmount(f.xray);
+    passage.uniforms.uCoreXrayHalf.value = CORE_HALF * f.zoom;
     updateCoreSightline(passage, camera.position,
       wormMode && tunnelState.active ? tunnelState.rideHead : null, size);
     mirrors.group.visible = wormMode && passage.uniforms.uPassageOpen.value > .5;
