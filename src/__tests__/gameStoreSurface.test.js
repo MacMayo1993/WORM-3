@@ -36,7 +36,7 @@ const EXPECTED_KEYS = [
   'addToHistory', 'animState', 'autoRotateEnabled', 'beginDisparityRound',
   'betStreak', 'blackHolePulse', 'bumpRandomTick', 'buyItem',
   'cameraOrbitDir', 'cameraOrbitRequest', 'cascades', 'cashOutParityScore',
-  'chaosCurrent', 'chaosLevel', 'chaosResyncEpoch', 'chaosStats',
+  'chaosCurrent', 'chaosLevel', 'chaosOpening', 'chaosResyncEpoch', 'chaosStats',
   'chaosTarget',
   'clearActiveBet', 'clearAnimation', 'clearDisparityGame', 'clearHistory',
   'clearLastBetResult', 'clearLevel', 'completeCurrentLevel', 'completedLevels',
