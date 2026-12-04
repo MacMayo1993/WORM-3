@@ -42,19 +42,36 @@ test('plays Cascade from the CHAOS card, earns Charge and opens its shop @phone'
 });
 
 test('a desktop Cascade finishes with a score and replays the same setup', async ({ page, errors }) => {
+  // Start with a returning player's short round. A small board and a shipped
+  // panorama let software WebGL finish both scrambles within the test budget.
+  await page.setViewportSize({ width: 800, height: 450 });
+  await page.addInitScript(() => {
+    localStorage.setItem('worm3_settings', JSON.stringify({
+      backgroundTheme: 'desert',
+      lastChaosSetup: { cubeSize: 2, disparityLevel: 5, gameLength: 'short', flipCap: 3 },
+    }));
+  });
   await openGame(page, { unlock: true });
   await press(page, /^\s*play\b/i);
   await page.getByRole('button', { name: 'Show CHAOS mode' }).click();
   await page.getByRole('button', { name: 'Play CHAOS', exact: true }).click();
   const wizard = page.getByRole('dialog', { name: /chaos setup/i });
-  await wizard.getByRole('button', { name: 'Gameplay', exact: false }).last().click();
-  await wizard.getByRole('button', { name: /Short.*10 shuffles/ }).click();
-  await wizard.getByRole('button', { name: /^3 flips/ }).click();
   await wizard.getByRole('button', { name: /Play Cascade/ }).click();
-  await page.getByRole('button', { name:'Skip', exact:true }).click();
-  await page.getByRole('button', { name:'Surprise me' }).click({timeout:150000});
-  await expect(page.getByRole('region', { name:'Cascade results' })).toBeVisible({timeout:120000});
-  await page.getByRole('button', { name:/Next round.*same setup/ }).click();
-  await expect(page.getByRole('button', { name:'Surprise me' })).toBeVisible({timeout:120000});
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+
+  const firstStrike = page.getByRole('button', { name: 'Surprise me' });
+  const survivors = page.getByRole('progressbar', { name: 'Surviving tiles' });
+  await firstStrike.click({ timeout: 120_000 });
+  await expect(survivors).toHaveAttribute('aria-valuemax', '24');
+
+  const results = page.getByRole('region', { name: 'Cascade results' });
+  await expect(results).toBeVisible({ timeout: 120_000 });
+  const score = results.locator('.chaos-result-grid > div').filter({ hasText: 'Cascade score' });
+  await expect(score.locator('strong')).toHaveText(/^\d+$/);
+
+  await page.getByRole('button', { name: /Next round.*same setup/ }).click();
+  await firstStrike.click({ timeout: 120_000 });
+  await expect(survivors).toHaveAttribute('aria-valuemax', '24');
+  await expect(page.getByRole('button', { name: /Tools [▴▾]/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
