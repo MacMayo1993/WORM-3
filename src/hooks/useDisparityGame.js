@@ -333,7 +333,7 @@ export function useDisparityGame({
     launchWithMobi(intro, cascade ? 'CHAOS · CASCADE' : 'CHAOS MODE', () => {
       vibrate([50, 30, 100]);
       startDisparityGame(pendingWizardSettingsRef.current, { pickIgnition: true, cascade });
-    });
+    }, { coverAfterIntro: false });
   }, [applyChaosSetup, launchWithMobi, mobiLines, startDisparityGame]);
 
   const handleDisparitySetupComplete = useCallback((wizardSettings) => {
