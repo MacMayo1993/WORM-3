@@ -100,7 +100,7 @@ const sampleK = (arr, k) => {
   return arr;
 };
 
-export function createChaosSim({ cubies, size, chaosLevel, flipCap, explosionT = 0, animating = false, ignition = null, now = Date.now }) {
+export function createChaosSim({ cubies, size, chaosLevel, flipCap, cascade = false, explosionT = 0, animating = false, ignition = null, now = Date.now }) {
   let state = cubies;
   // The player's first strike (game/chaosIgnition.js), held by grid id until the
   // first chain tick consumes it: the unshuffle turns start at GO and move the
@@ -662,6 +662,9 @@ export function createChaosSim({ cubies, size, chaosLevel, flipCap, explosionT =
   // ─── Tick cadence ───────────────────────────────────────────────────────────
   // The scheduler (worker or test harness) asks the sim how long until each
   // tick type is due, so cadence rules live here beside the rules they pace.
+  // The six-face 2×2 can eliminate the field before the player gets a second tap.
+  // Slow only the short Cascade configurations; Forecast keeps its measured odds.
+  const cascadeBeat = () => !cascade ? 1 : size === 2 && cap <= 8 ? (cap <= 3 ? 4 : 2) : 1;
   const chainPeriod = () => {
     const level = clampLevel();
     const sizePenalty = computeSizePenalty(size);
@@ -670,12 +673,12 @@ export function createChaosSim({ cubies, size, chaosLevel, flipCap, explosionT =
     const activeRatio = cachedMetrics.edgeTotal > 0 ? (cachedMetrics.flipActive / cachedMetrics.edgeTotal) : 0;
     const chainPressure = Math.min(1, chains.length / 12);
     // sizePenalty slows the tick on large cubes so we don't flood the main thread.
-    return Math.round(tickPeriod * (0.9 + activeRatio * 1.1) * (1 + chainPressure * 0.6) * sizePenalty);
+    return Math.round(tickPeriod * (0.9 + activeRatio * 1.1) * (1 + chainPressure * 0.6) * sizePenalty * cascadeBeat());
   };
 
   const conwayPeriod = () => {
     const level = clampLevel();
-    return Math.round((conwayPeriodByLevel[level] || 2000) * computeSizePenalty(size));
+    return Math.round((conwayPeriodByLevel[level] || 2000) * computeSizePenalty(size) * cascadeBeat());
   };
 
   // ─── External state changes ─────────────────────────────────────────────────

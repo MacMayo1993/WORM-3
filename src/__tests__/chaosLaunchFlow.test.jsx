@@ -280,3 +280,25 @@ describe('chaos launch', () => {
     expect(out.current.disparityCountdown).toBe(3);
   });
 });
+
+it('launches standalone Cascade with fresh resources, bypasses wagering, and replays the same setup', async () => {
+  await act(async () => out.current.handleDisparitySetupComplete({ ...WIZARD, chaosRules: 'cascade' }));
+  expect(out.current.showDisparityBetting).toBe(false);
+  async function ignite(firstLaunch = true) {
+    if (firstLaunch) await act(async () => calls.intro.post());
+    await act(async () => { vi.advanceTimersByTime(60); });
+    await act(async () => calls.shuffleDone());
+    await act(async () => out.current.surpriseIgnition());
+    for (const delay of [900,900,900,600]) await act(async () => { vi.advanceTimersByTime(delay); });
+  }
+  await ignite();
+  const first = useGameStore.getState().cascadeRun;
+  expect(first).toMatchObject({ setup: '5/3/8/short', charge: 0, worm: false });
+  await act(async () => {
+    useGameStore.setState({ cascadeRun: { ...first, charge: 9, worm: true }, disparityParityScore: 15 });
+    out.current.handleChaosReplay();
+  });
+  await ignite(false);
+  expect(useGameStore.getState().cascadeRun).toMatchObject({ setup: first.setup, charge: 0, worm: false });
+  expect(useGameStore.getState().cascadeRun.roundId).toBeGreaterThan(first.roundId);
+});

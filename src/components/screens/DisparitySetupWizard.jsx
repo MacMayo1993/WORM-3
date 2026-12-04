@@ -62,21 +62,23 @@ const ToggleRow = ({ label, sub, value, onChange }) => (
 
 const DisparitySetupWizard = ({ onStart, onCancel, initialSettings }) => {
   const currentSettings = useGameStore(s => s.settings);
-  const currentSize = useGameStore(s => s.size);
+  const saved = currentSettings.lastChaosSetup;
   const [step, setStep] = useState(0);
   const isMobile = useIsMobile();
   const S = useMemo(() => wizardLayout(ACCENT, ACCENT_SHADOW, isMobile), [isMobile]);
   const cos = useWizardCosmetics({
-    initialSettings: { ...currentSettings, ...initialSettings, size: normalizeChaosSize(initialSettings?.cubeSize ?? currentSize) },
+    initialSettings: { ...currentSettings, ...initialSettings, size: normalizeChaosSize(initialSettings?.cubeSize ?? saved?.cubeSize ?? 3) },
     accent: ACCENT,
     accentShadow: ACCENT_SHADOW,
     extra: {
+      chaosRules: 'cascade',
       disparityLevel: 3,
       flipCap: 8,
       visualMode: 'classic',
       flipMode: true,
       showTunnels: false,
       gameLength: 'medium',
+      ...saved,
       ...initialSettings
     }
   });
@@ -104,13 +106,21 @@ const DisparitySetupWizard = ({ onStart, onCancel, initialSettings }) => {
       {optionGroup('Flips before a tile is spent', 'flipCap', FLIP_CAP_PRESETS)}
       {optionGroup('Game length', 'gameLength', GAME_LENGTH_OPTIONS)}
       <div className="chaos-gameplay-toggles">
-        <ToggleRow label="Flip" sub="Let yourself tap tiles to flip them with their twins" value={settings.flipMode} onChange={v => select('flipMode', v)} />
+        {settings.chaosRules !== 'cascade' && <ToggleRow label="Flip" sub="Let yourself tap tiles to flip them with their twins" value={settings.flipMode} onChange={v => select('flipMode', v)} />}
         <ToggleRow label="Tunnels" sub="Draw a tunnel from each tile to its twin" value={settings.showTunnels} onChange={v => select('showTunnels', v)} />
       </div>
     </div>
   );
 
   const categories = [
+    {
+      key: 'rules', icon: 'gameplay', label: 'Mode', title: 'Play CHAOS',
+      summary: settings.chaosRules === 'cascade' ? 'Cascade' : 'Forecast',
+      content: optionGroup('Choose your round', 'chaosRules', [
+        { value: 'cascade', label: 'Cascade', sub: 'Heal flipped tiles, earn Charge and buy power-ups.' },
+        { value: 'forecast', label: 'Forecast', sub: 'Predict the survivors and wager Parity Points.' },
+      ])
+    },
     {
       key: 'scene',
       icon: 'scene',
@@ -156,9 +166,8 @@ const DisparitySetupWizard = ({ onStart, onCancel, initialSettings }) => {
   ];
 
 
-  // One tap from any page to the prediction, with the defaults (or whatever was
-  // chosen so far): five pages before the bet was a long walk on a phone.
-  const finish = () => onStart({ ...settings, cubeSize: cos.cubeSize });
+  // Each page can launch the currently selected ruleset with its chosen settings.
+  const finish = () => onStart({ ...settings, flipMode: settings.chaosRules === 'cascade' || settings.flipMode, cubeSize: cos.cubeSize });
   const handleNext = () => (step < categories.length - 1 ? setStep(step + 1) : finish());
   const handleBack = () => (step > 0 ? setStep(step - 1) : onCancel());
 
@@ -172,7 +181,7 @@ const DisparitySetupWizard = ({ onStart, onCancel, initialSettings }) => {
       onSelect={setStep}
       onBack={handleBack}
       onPrimary={handleNext}
-      finishLabel="Make your prediction"
+      finishLabel={settings.chaosRules === 'cascade' ? 'Play Cascade' : 'Make your prediction'}
       mobile={isMobile}
       quickPlay={finish}
     >

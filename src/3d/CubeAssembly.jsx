@@ -36,7 +36,7 @@ import { updateSharedTime, updateSharedTremor, updateSharedSpin, updateSharedGaz
 import { StickerInstanceProvider } from './StickerInstances.jsx';
 import StickerAnimationDriver from './StickerAnimationDriver.jsx';
 import CameraFlipKick from './CameraFlipKick.jsx';
-import { useGameStore, selectEffectiveFlipCap } from '../hooks/useGameStore.js';
+import { useGameStore } from '../hooks/useGameStore.js';
 import { useShallow } from 'zustand/react/shallow';
 import { resolveColors } from '../utils/colorSchemes.js';
 import { liveRotation, setLiveRotation, resetLiveRotation, syncRotationFrame } from '../worm/liveRotation.js';
@@ -54,12 +54,6 @@ import { tunnelMouthGlow } from '../worm/tunnelMouthGlow.js';
 import { liveCubies } from '../worm/liveCubies.js';
 import { wormSegments } from '../worm/wormSegments.js';
 import InspectionViews from './InspectionViews.jsx';
-import { getManifoldGridId } from '../game/gridIds.js';
-import { recordChaosHealing } from '../game/chaosExperience.js';
-import { collectHealWave, healTilePair, isHealable } from '../game/chaosHeal.js';
-import { buildManifoldGridMap } from '../game/manifoldLogic.js';
-import { EARN_DISPARITY_TILE_RESTORE } from '../utils/economyConstants.js';
-import { pruneExpiredFx } from '../utils/transientFx.js';
 
 // Reusable axis vectors and quaternion (allocated once, never recreated)
 const _axisCol = new THREE.Vector3(1, 0, 0);
@@ -104,6 +98,8 @@ const DRAG_THRESHOLD = isTouchDevice ? 8 : 5;
 
 // Pixels of drag to complete a 90° rotation
 const PIXELS_PER_90DEG = 100;
+
+const ChaosHealScene = React.lazy(() => import('../chaos/ChaosHealScene.jsx'));
 
 const CubeAssembly = React.memo(({
   size, cubies, onMove, onTapFlip, animState, onAnimComplete,
@@ -180,6 +176,7 @@ const CubeAssembly = React.memo(({
     if (exteriorRef.current) exteriorRef.current.visible = !state.wormHealerMode ||
       !tunnelCameraInside(camera.position, size, state.wormPhase, tunnelState.portalTunnel);
   }, -0.24); // after the chase camera (-0.25), before tile batches sample visibility
+  const healInput = useRef(null);
   const cubieRefs = useRef([]);
   // Expose cubie refs + size to ParityOrbs so orbs can read live cubie transforms each frame.
   liveCubies.refs = cubieRefs.current;
@@ -608,7 +605,7 @@ const CubeAssembly = React.memo(({
       // Handle tap
       const { clientX, clientY } = getClientCoords(e);
       const dx = clientX - ds.screenX, dy = clientY - ds.screenY;
-      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) {
+      if (e.type !== 'pointercancel' && Math.hypot(dx, dy) < DRAG_THRESHOLD) {
         const pickStore = useGameStore.getState();
         if (pickStore.chaosIgnitionPicking) {
           // Choosing chaos's first strike: the tap aims it, whatever Flip is set
@@ -621,81 +618,20 @@ const CubeAssembly = React.memo(({
             pickStore.setChaosIgnition(tile);
             feel('chaosZap', { combo: 3, priority: 1 });
           }
-        } else if (flipModeRef.current) {
+        } else if (flipModeRef.current || pickStore.cascadeRun) {
           const { x, y, z } = ds.pos;
           const dirKey = dirFromNormal(ds.n);
           const store = useGameStore.getState();
 
-          // Disparity chaos mode: tapping a flipped tile wave-heals outward.
-          // Wave 0 = tapped tile (fires immediately), wave N = tiles N steps away
-          // on the same face. Each wave heals + pops its cubies outward.
           if (store.chaosLevel > 0) {
-            if (store.disparityWinner) return;
-            const size = store.size;
-            const healRoundId = store.disparityRoundId;
-            const healExperience = store.chaosExperience;
-            const liveCubs = store.cubies;
-            const flipCap = selectEffectiveFlipCap(store);
-            const tapped = liveCubs[x]?.[y]?.[z]?.stickers[dirKey];
-            if (isHealable(tapped, flipCap)) {
-              // Build manifold map once from the snapshot so antipodal lookups are fast.
-              const manifoldMap = buildManifoldGridMap(liveCubs, size);
-              // BFS over the MANIFOLD neighbourhood (not just the tapped face) so the
-              // heal follows damage across seams onto adjacent sides — chaos chains
-              // spread cross-face, so a face-only heal left orphaned damage on the
-              // neighbouring faces it had jumped to. Dead tiles neither heal nor
-              // conduct the wave: see collectHealWave.
-              const waves = collectHealWave(liveCubs, size, { x, y, z, dirKey }, flipCap);
-              waves.forEach((tiles, waveIdx) => {
-                const fire = () => {
-                  const now = performance.now();
-                  const live = useGameStore.getState();
-                  if (live.chaosLevel <= 0 || live.size !== size || live.disparityWinner || live.disparityRoundId !== healRoundId || live.chaosExperience?.startedAt !== healExperience?.startedAt) return;
-                  const cap = selectEffectiveFlipCap(live);
-                  let updated = live.cubies;
-                  const pops = {};
-                  let healed = 0;
-                  const healedIds = [];
-                  for (const t of tiles) {
-                    // Re-check against the CURRENT cube, not the tap-time snapshot:
-                    // later waves fire up to a second after the tap, and a tile the
-                    // chaos worker capped in the meantime is a tombstone now. Healing
-                    // it here would resurrect it on the render thread only, leaving a
-                    // healthy-looking tile the simulation had already buried.
-                    // healTilePair applies the same guard to the antipodal partner.
-                    const step = healTilePair(updated, size, manifoldMap, t, cap);
-                    if (!step.healed.length) continue;
-                    updated = step.cubies;
-                    // The cubie-pop is the only feedback: the tile simply springs
-                    // back to its true color. No white particle burst / seal overlay
-                    // here; that read as a white tile slapped over the sticker and
-                    // broke immersion.
-                    for (const h of step.healed) {
-                      const sticker = updated[h.x][h.y][h.z].stickers[h.dirKey];
-                      healedIds.push(getManifoldGridId(sticker, size));
-                      pops[`${h.x},${h.y},${h.z}`] = { startMs: now, durationMs: 500 };
-                    }
-                    healed++;
-                  }
-                  if (healed === 0) return;
-                  useGameStore.setState((s) => ({
-                    cubies: updated,
-                    cubiePops: { ...pruneExpiredFx(s.cubiePops, now), ...pops },
-                    disparityParityScore: s.disparityParityScore + healed * EARN_DISPARITY_TILE_RESTORE,
-                    chaosExperience: recordChaosHealing(s.chaosExperience, healedIds, healed * EARN_DISPARITY_TILE_RESTORE),
-                  }));
-                  // The chaos worker simulates on its own private copy of the cube.
-                  // Push this edit to it, or it keeps spreading damage the player
-                  // just paid to clear and its death ledger drifts away from the
-                  // board the player is looking at.
-                  useGameStore.getState().requestChaosResync();
-                };
-                if (waveIdx === 0) fire(); else setTimeout(fire, waveIdx * 130);
-              });
+            if (store.disparityWinner || healInput.current?.tap({ x, y, z, dirKey }, { x: clientX, y: clientY }) || store.cascadeRun) {
+              dragStartRef.current = null;
+              setDragStart(null);
+              controlsEnabledRef.current = true;
+              if (controlsRef.current) controlsRef.current.enabled = true;
               return;
             }
           }
-
           onTapFlipRef.current(ds.pos, dirKey);
         } else if (onSelectTileRef.current) {
           onSelectTileRef.current(ds.pos, dirFromNormal(ds.n));
@@ -1327,6 +1263,9 @@ const CubeAssembly = React.memo(({
             </>
           )}
           </group>
+          {(chaosLevel > 0 || chaosIgnitionShown) && <React.Suspense fallback={null}>
+            <ChaosHealScene input={healInput} pieces={cubieRefs} />
+          </React.Suspense>}
           {chaosIgnitionShown && <ChaosIgnitionMarker cubieRefs={cubieRefs.current} size={size} />}
           {/* Chaos lightning: bolts, wormhole surges and impacts, all aimed at
               live cubies so they follow pieces that rise, spring and turn. */}

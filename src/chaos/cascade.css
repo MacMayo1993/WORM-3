@@ -1,0 +1,27 @@
+.cascade-console { color: var(--arcade-ink,#252c26); pointer-events: auto; }
+.cascade-strip { display:flex; gap:8px; align-items:center; padding:6px 8px; border-top:1px solid #a9a499; }
+.cascade-strip>span { display:grid; font:600 10px/1.1 var(--ui-font); }
+.cascade-strip b { font:800 20px/1.1 var(--display-font); font-variant-numeric:tabular-nums; }
+.cascade-strip button,.cascade-tools button { cursor:pointer; border:1px solid #47483c; border-radius:9px; background:#fffdf2; color:#272d27; min-height:44px; padding:4px 8px; font-family:inherit; font-size:12px; font-weight:700; line-height:1.2; }
+.cascade-strip button:last-child { margin-left:auto; }
+.cascade-strip .cascade-buy { background:#def59e; font-weight:750; }
+.cascade-status,.cascade-keys { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:2px 8px 6px; font-size:11px; }
+.cascade-status span,.cascade-value b { display:inline-flex; align-items:center; gap:3px; }
+.cascade-tools { display:grid; gap:4px; padding:6px; max-height:42dvh; overflow-y:auto; overscroll-behavior:contain; }
+.cascade-tools button { display:flex; align-items:center; justify-content:space-between; text-align:left; gap:8px; }
+.cascade-tools button:disabled { background:#eeeae0; color:#59594f; cursor:default; }
+.cascade-tools b,.cascade-tools small { display:block; }
+.cascade-tools small { font-size:11px; line-height:1.25; }
+.cascade-tools strong { white-space:nowrap; }
+.cascade-reader { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.cascade-float { position:fixed; pointer-events:none; z-index:100; transform:translate(-50%,-115%); text-align:center; }
+.cascade-value { display:grid; justify-items:center; animation:cascade-score 1.25s ease-out forwards; color:#fffbe7; font-weight:900; text-shadow:0 2px 3px #151c10,1px -1px 1px #151c10,-1px 0 1px #151c10; }
+.cascade-value b { color:#e6ff87; font-size:clamp(25px,4vw,38px); line-height:1; }
+.cascade-value small { font-size:12px; }
+.cascade-value[data-record] b { font-size:clamp(32px,5vw,46px); color:#ffdc55; }
+.cascade-value[data-helper] b { color:#addfee; }
+@keyframes cascade-score { 0% {transform:scale(.93)} 16% {transform:translateY(-4px) scale(1.08)} 65% {opacity:1} 100% {opacity:0;transform:translateY(-18px)} }
+@keyframes cascade-still { 0%,75% {opacity:1} 100% {opacity:0} }
+.cascade-value[data-reduced] { animation-name:cascade-still; }
+@media(prefers-reduced-motion:reduce) { .cascade-value {animation-name:cascade-still} }
+@media(max-height:450px) { .cascade-tools {max-height:31dvh} .cascade-status {padding-block:0} }

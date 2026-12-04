@@ -22,19 +22,20 @@ afterEach(() => {
   delete globalThis.IS_REACT_ACT_ENVIRONMENT;
 });
 
-it.each([undefined, { cubeSize: 7 }])('limits inherited and replayed setups to the 2–5 size choices (%j)', initialSettings => {
+it.each([[undefined, 3], [{ cubeSize: 7 }, 5]])('defaults to 3 and caps oversized replays (%j)', (initialSettings, expected) => {
   const onStart = vi.fn();
   act(() => root.render(<DisparitySetupWizard initialSettings={initialSettings} onStart={onStart} onCancel={vi.fn()} />));
   act(() => [...host.querySelectorAll('nav button')].find(b => b.textContent.includes('Size')).click());
   const slider = host.querySelector('input[aria-label="Cube size"]');
   expect(slider.getAttribute('max')).toBe('3'); // four stops, ending at 5×5
-  expect(slider.getAttribute('aria-valuetext')).toBe('5×5×5');
+  expect(slider.getAttribute('aria-valuetext')).toBe([expected,expected,expected].join('×'));
   expect([...host.querySelectorAll('[aria-label="Size choices"] button')].map(b => b.getAttribute('aria-label')))
     .toEqual(['2 by 2', '3 by 3', '4 by 4', '5 by 5']);
   act(() => host.querySelector('[aria-label="Next preview"]').click());
-  expect(slider.getAttribute('aria-valuetext')).toBe('5×5×5');
-  act(() => [...host.querySelectorAll('button')].find(b => b.textContent.includes('Make your prediction')).click());
-  expect(onStart.mock.calls[0][0].cubeSize).toBe(5);
+  const next = Math.min(expected + 1, 5);
+  expect(slider.getAttribute('aria-valuetext')).toBe([next,next,next].join('×'));
+  act(() => [...host.querySelectorAll('button')].find(b => b.textContent.includes('Play Cascade')).click());
+  expect(onStart.mock.calls[0][0].cubeSize).toBe(next);
 });
 
 it.each(['off', 'subtle', 'full'])('preserves the saved %s preference even with an old full-bounce round snapshot', flipPads => {

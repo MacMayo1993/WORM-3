@@ -166,3 +166,29 @@ it('uses the inherited custom palette through setup, betting, back, and launch',
   expect(applied.mock.calls[0][0].customColors[1]).toBe('#663399');
   expect(bettingPalette(applied.mock.calls[0][0])).toEqual(bettingPalette(preview));
 });
+
+it('buys from the Cascade HUD and freezes a completed best independently of the wallet', async () => {
+  const { newCascade } = await import('../game/cascadeEconomy.js');
+  useGameStore.setState({ chaosLevel:3, cascadeBests:{}, cascadeRun: { ...newCascade(1, { ...state(), chaosLevel:3, disparityGameLength:'medium' }),
+    score:33, charge:33, biggest:8, manualScore:33 } });
+  state().startChaosExperience();
+  function Harness() { useDisparityGame({}); return <><DisparityHUD /><DisparityWinnerScreen /></>; }
+  act(() => root.render(<Harness />));
+  click('Tools'); click('Pulse Worm · 12');
+  expect(state().cascadeRun).toMatchObject({ charge:21, score:33, worm:true });
+  expect(state().parityPoints).toBe(1000);
+  act(() => {
+    state().setDisparityWinner({pair:['M1-002','M4-002']});
+    state().finishChaosExperience();
+  });
+  expect(state().cascadeBests['3/3/8/medium']).toMatchObject({ score:33, biggest:8 });
+  expect(host.querySelector('[aria-label="Cascade results"]').textContent).toContain('Pulse Worm ×1');
+});
+
+it('cashes out manual PP once on Cascade abandonment and discards unspent Charge', async () => {
+  const { newCascade } = await import('../game/cascadeEconomy.js');
+  useGameStore.setState({ cascadeRun: { ...newCascade(1,state()), charge:17 }, disparityParityScore:10 });
+  state().resetGame(); state().cashOutParityScore(); state().clearDisparityGame();
+  expect(state().cascadeRun).toBeNull();
+  expect(state().parityPoints).toBe(1010);
+});

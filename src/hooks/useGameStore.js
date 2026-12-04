@@ -1,5 +1,6 @@
 import { persistentStorySettings } from '../worm/story/worlds.js';
 import { createChestSlice } from './storeSlices/chestSlice.js';
+import { CASCADE_BESTS_KEY } from '../game/cascadeEconomy.js';
 import { CHAOS_RECORD_KEY } from '../game/chaosExperience.js';
 import { persistLatest } from '../utils/persistenceBatch.js';
 import { savePlayerState } from '../progression/model.js';
@@ -138,6 +139,7 @@ useGameStore.subscribe(
 
 useGameStore.subscribe((state) => state.parityPoints, persist(PARITY_POINTS_KEY));
 useGameStore.subscribe((state) => state.ownedItems, persist(OWNED_ITEMS_KEY, JSON.stringify));
+useGameStore.subscribe(state => state.cascadeBests, persist(CASCADE_BESTS_KEY, JSON.stringify));
 useGameStore.subscribe(state => state.chaosRecord, persist(CHAOS_RECORD_KEY, JSON.stringify));
 useGameStore.subscribe((state) => state.betStreak, persist(BET_STREAK_KEY));
 useGameStore.subscribe((state) => state.modePlays, persist(MODE_PLAYS_KEY, JSON.stringify));
