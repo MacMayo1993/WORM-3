@@ -19,8 +19,13 @@ export const MAX_UNDO_HISTORY = 10;
 // inline list forgot disparityParityScore (so a new game inherited the previous
 // session's un-cashed winnings), while the factory forgot
 // tunnelDeaths. Both spread this now — add new session fields here only.
-export const makeDisparityRuntimeDefaults = () => ({
+export const makeDisparityRuntimeDefaults = state => ({
+  // Reset can pre-empt the worker STOP effect. Cash out earned manual PP before clearing it.
+  ...(state?.cascadeRun && state.disparityParityScore > 0 && {
+    parityPoints: state.parityPoints + state.disparityParityScore,
+  }),
   chaosExperience: null,
+  cascadeRun: null,
   chaosFocusFaces: [],
   disparityDeaths: [],
   disparityDeathByGridId: {},

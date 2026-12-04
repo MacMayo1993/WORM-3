@@ -6,13 +6,14 @@ import { bettingPalette, speedThresholdFor } from '../../utils/disparityBetting.
 import { feel } from '../../utils/feel.js';
 import { Z, UI_FONT } from '../../utils/uiTheme.js';
 import '../../chaos/chaos.css';
+import CascadeHUD from '../../chaos/CascadeHUD.jsx';
 import { ChaosGlyph } from '../../chaos/ChaosArt.jsx';
 
 export default function DisparityHUD() {
   const s = useGameStore(useShallow(state => ({ cubies: state.cubies, size: state.size, settings: state.settings,
     cap: selectEffectiveFlipCap(state), run: state.chaosExperience, winner: state.disparityWinner,
     showWinner: state.showDisparityWinner, focus: state.chaosFocusFaces,
-    activeBet: state.activeBet, score: state.disparityParityScore, eliminated: state.disparityEliminatedFaces,
+    cascade: state.cascadeRun, activeBet: state.activeBet, score: state.disparityParityScore, eliminated: state.disparityEliminatedFaces,
     demoForecast: state.demoMode && state.demoStep === 'chaos-forecast' })));
   const [details, setDetails] = useState(false);
   const detailsButton = useRef(null);
@@ -70,7 +71,7 @@ export default function DisparityHUD() {
         <button className="chaos-detail-button" ref={detailsButton} onClick={() => setDetails(v => !v)}
           aria-label={details ? 'Hide match details' : 'Inspect match'} aria-describedby="chaos-match-summary"
           aria-expanded={details} aria-controls="chaos-match-details">
-          <span className="chaos-summary-stage"><span className="chaos-kicker"><i className="chaos-status-dot" /> Chaos</span><span aria-live="polite">{stage}</span></span>
+          <span className="chaos-summary-stage"><span className="chaos-kicker"><i className="chaos-status-dot" /> {s.cascade ? 'Cascade' : 'Chaos'}</span><span aria-live="polite">{stage}</span></span>
           <span className="chaos-count" aria-label={`${board.alive} of ${board.total} tiles alive`}>{board.alive}<small>/{board.total}</small></span>
           <strong className="chaos-summary-points">+{s.score} PP</strong>
           <svg className="chaos-summary-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5" /></svg>
@@ -79,6 +80,7 @@ export default function DisparityHUD() {
         <div className="chaos-survival" role="progressbar" aria-label="Surviving tiles" aria-valuenow={board.alive} aria-valuemin={0} aria-valuemax={board.total}>
           {board.pairs.map(pair => <span key={pair.id} style={{ width: `${board.total ? 100 * pair.alive / board.total : 0}%`, background: `linear-gradient(90deg, ${faceInfo[pair.faces[0]].hex}, ${faceInfo[pair.faces[1]].hex})` }} />)}
         </div>
+        {s.cascade && <CascadeHUD key={s.cascade.roundId} run={s.cascade} ended={!!s.winner} finalSix={board.alive <= 6} />}
         {details && <div className="chaos-expanded" id="chaos-match-details">
           <div className="chaos-expanded-heading"><h2>{stage}</h2><span>{s.cap} flip limit</span></div>
           {s.demoForecast && <p className="chaos-note chaos-demo-hint">Watch which color pair survives. Will it be your pick?</p>}

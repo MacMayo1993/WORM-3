@@ -355,8 +355,10 @@ export function useChaosWorker({
       const ignition = useGameStore.getState().chaosIgnition;
       useGameStore.getState().setChaosIgnition(null);
       useGameStore.getState().setChaosIgnitionPicking(false);
+      const live = useGameStore.getState();
+      const run = live.cascadeRun?.roundId === live.disparityRoundId ? live.cascadeRun : null;
       useGameStore.getState().clearDisparityGame();
-      useGameStore.getState().startChaosExperience();
+      useGameStore.getState().startChaosExperience(run);
       genRef.current += 1;
       worker.postMessage({
         type: 'START',
@@ -365,6 +367,7 @@ export function useChaosWorker({
           size,
           chaosLevel,
           disparityFlipCap,
+          cascade: !!run,
           explosionT,
           animating: !!animState || projectiscopeEditing,
           ignition: ignition?.gridId ? { gridId: ignition.gridId } : null,
@@ -393,6 +396,7 @@ export function useChaosWorker({
     // Tiles healed before the round was abandoned were still earned — cash the
     // parity score out rather than letting clearDisparityGame discard it.
     useGameStore.getState().cashOutParityScore();
+    useGameStore.setState({ cascadeRun: null });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaosMode, size]);
 
@@ -430,7 +434,7 @@ export function useChaosWorker({
   // away from the board — which is exactly what made the ALIVE counter
   // disagree with the un-tombstoned tiles on screen.
   useEffect(() => {
-    if (!workerRef.current || !chaosMode || !isChaosSizeSupported(size) || !chaosResyncEpoch) return;
+    if (!workerRef.current || !chaosMode || !isChaosSizeSupported(size) || !chaosResyncEpoch || useGameStore.getState().disparityWinner) return;
     genRef.current += 1;
     manifoldMapRef.current = buildManifoldGridMap(cubiesRef.current, size);
     workerRef.current.postMessage({ type: 'SYNC_CUBIES', payload: { cubies: cubiesRef.current, gen: genRef.current } });

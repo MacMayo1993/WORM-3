@@ -165,13 +165,13 @@ export const createWormSlice = (set, get) => ({
   clearDisparityGame: () => set(state => ({
     ...storyVisualChanges(state, null),
     xpRun: null,
-    ...makeDisparityRuntimeDefaults(),
+    ...makeDisparityRuntimeDefaults(state),
     ...makeWormSessionDefaults(),
     wormHealerMode: false,
   })),
   initWormMode: (flipCap = 9999, _chaosLevel = 0, speed = null, orbCount = null, interval = null, color = null, combat = false, enemies = true, storyId = null) => set((state) => storyId !== null && !storyUnlocked(state.playerProgress, storyId) ? state : ({
     ...storyVisualChanges(state, storyId),
-    ...makeDisparityRuntimeDefaults(),
+    ...makeDisparityRuntimeDefaults(state),
     ...makeWormSessionDefaults(),
     wormHealerMode: true,
     wormStoryLevel: storyId,

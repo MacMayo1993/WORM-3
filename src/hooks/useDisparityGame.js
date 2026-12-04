@@ -13,6 +13,7 @@ import { makeCubies } from '../game/cubeState.js';
 import { vibrate } from '../utils/audio.js';
 import { chaosSetupSettings, normalizeChaosSize } from '../utils/chaosSetup.js';
 import { resolveWizardTileStyles } from '../utils/wizardTileStyles.js';
+import { newCascade } from '../game/cascadeEconomy.js';
 import { randomIgnitionTile } from '../game/chaosIgnition.js';
 
 export function useDisparityGame({
@@ -42,6 +43,7 @@ export function useDisparityGame({
   // outlive the round it belongs to.
   const ignitionPicking = useGameStore((s) => s.chaosIgnitionPicking);
 
+  const cascadeLaunchRef = useRef(false);
   const pendingDisparityLevelRef = useRef(3);
   const pendingWizardSettingsRef = useRef(null);
   const disparityReverseMovesRef = useRef([]);
@@ -190,6 +192,10 @@ export function useDisparityGame({
     if (disparityCountdown === 'GO!') {
       const t = setTimeout(() => {
         setDisparityCountdown(null);
+        if (cascadeLaunchRef.current) {
+          const state = useGameStore.getState();
+          useGameStore.setState({ cascadeRun: newCascade(state.disparityRoundId, { ...state, chaosLevel: pendingDisparityLevelRef.current }) });
+        }
         setChaosLevel(pendingDisparityLevelRef.current);
         // Begin playing the reverse moves — cube unshuffles itself
         startSolveSequence(disparityReverseMovesRef.current);
@@ -214,6 +220,11 @@ export function useDisparityGame({
     const manifoldStyles = resolveWizardTileStyles(wizardSettings);
     setSettings({
       ...chaosSetupSettings(settings, wizardSettings),
+      ...(wizardSettings.chaosRules && { lastChaosSetup: {
+        cubeSize: normalizeChaosSize(wizardSettings.cubeSize), disparityLevel: wizardSettings.disparityLevel,
+        gameLength: wizardSettings.gameLength, flipCap: wizardSettings.flipCap,
+        showTunnels: wizardSettings.showTunnels, flipMode: wizardSettings.flipMode,
+      } }),
       backgroundTheme: wizardSettings.backgroundTheme || settings.backgroundTheme,
       projectiscopeDesign: wizardSettings.projectiscopeDesign ?? settings.projectiscopeDesign,
       manifoldStyles,
@@ -237,7 +248,7 @@ export function useDisparityGame({
   // Applies wizard settings, scrambles the cube N times, then starts the
   // 3-2-1-GO countdown before the cube unshuffles itself. With `pickIgnition`
   // the round first waits for the player to choose the tile chaos strikes first.
-  const startDisparityGame = useCallback((wizardSettings, { pickIgnition = false } = {}) => {
+  const startDisparityGame = useCallback((wizardSettings, { pickIgnition = false, cascade = false } = {}) => {
     useGameStore.getState().clearLastBetResult();
     useGameStore.getState().clearLevel();
     useGameStore.getState().clearDisparityGame();
@@ -252,6 +263,7 @@ export function useDisparityGame({
 
     pendingDisparityLevelRef.current = wizardSettings.disparityLevel;
     applyChaosSetup(wizardSettings, reset);
+    cascadeLaunchRef.current = cascade;
 
     // Generate forward scramble moves, then compute the exact reverse sequence.
     // Use getState().size so we read the freshly-set size after changeSize().
@@ -304,20 +316,6 @@ export function useDisparityGame({
     setDisparityCountdown(3);
   }, [stopIgnitionPick]);
 
-  const handleDisparitySetupComplete = useCallback((wizardSettings) => {
-    setShowDisparityWizard(false);
-    const preview = chaosSetupSettings(settings, wizardSettings);
-    pendingWizardSettingsRef.current = preview;
-    setChaosPreview(preview);
-    // Any bet still active here belongs to a round that never resolved
-    // (the player quit mid-round) — return the wager before taking a new bet.
-    useGameStore.getState().refundActiveBet();
-    // SPEED benchmark for the chosen settings, shown on the betting screen.
-    setSpeedThresholdSec(speedThresholdFor(wizardSettings.disparityLevel, wizardSettings.flipCap));
-    // Show betting screen so the player can wager before chaos starts.
-    setShowDisparityBetting(true);
-  }, [settings]);
-
   const launchRound = useCallback(() => {
     const setup = pendingWizardSettingsRef.current;
     // Show the cube the player just built under Mobi's intro, not the last one.
@@ -327,11 +325,35 @@ export function useDisparityGame({
       useGameStore.getState().setRotatedCubies(makeCubies(useGameStore.getState().size));
     }
     useGameStore.getState().resetGame();
-    launchWithMobi(mobiLines, 'CHAOS MODE', () => {
+    const cascade = setup?.chaosRules === 'cascade';
+    const intro = cascade ? [
+      'Tap a flipped tile. Its healing wave follows connected damage, even around the edges of the cube.',
+      'Spend Charge on stronger taps, a Pulse Worm, or a bridge into another cluster before the last pair survives.',
+    ] : mobiLines;
+    launchWithMobi(intro, cascade ? 'CHAOS · CASCADE' : 'CHAOS MODE', () => {
       vibrate([50, 30, 100]);
-      startDisparityGame(pendingWizardSettingsRef.current, { pickIgnition: true });
+      startDisparityGame(pendingWizardSettingsRef.current, { pickIgnition: true, cascade });
     });
   }, [applyChaosSetup, launchWithMobi, mobiLines, startDisparityGame]);
+
+  const handleDisparitySetupComplete = useCallback((wizardSettings) => {
+    setShowDisparityWizard(false);
+    const preview = chaosSetupSettings(settings, { ...wizardSettings, chaosRules: wizardSettings.chaosRules || 'forecast' });
+    pendingWizardSettingsRef.current = preview;
+    setChaosPreview(preview);
+    // Any bet still active here belongs to a round that never resolved
+    // (the player quit mid-round) — return the wager before taking a new bet.
+    useGameStore.getState().refundActiveBet();
+    if (wizardSettings.chaosRules === 'cascade') {
+      setShowDisparityBetting(false);
+      launchRound();
+      return;
+    }
+    // SPEED benchmark for the chosen settings, shown on the betting screen.
+    setSpeedThresholdSec(speedThresholdFor(wizardSettings.disparityLevel, wizardSettings.flipCap));
+    // Show betting screen so the player can wager before chaos starts.
+    setShowDisparityBetting(true);
+  }, [settings, launchRound]);
 
   const handleBetPlaced = useCallback((bet) => {
     useGameStore.getState().setActiveBet(bet);
@@ -354,14 +376,18 @@ export function useDisparityGame({
     useGameStore.getState().setChaosLevel(0);
     useGameStore.getState().clearDisparityGame();
     useGameStore.getState().clearLastBetResult();
-    if (pendingWizardSettingsRef.current) {
-      handleDisparitySetupComplete(pendingWizardSettingsRef.current);
+    const setup = pendingWizardSettingsRef.current;
+    if (setup?.chaosRules === 'cascade') {
+      startDisparityGame(setup, { pickIgnition: true, cascade: true });
+    } else if (setup) {
+      handleDisparitySetupComplete(setup);
     } else setShowDisparityWizard(true);
-  }, [handleDisparitySetupComplete]);
+  }, [handleDisparitySetupComplete, startDisparityGame]);
 
   // Cancels an in-flight countdown/solve sequence. Called by App's reset
   // wrapper and by mode switches (e.g. starting Worm mode mid-countdown).
   const cancelDisparityRun = useCallback(() => {
+    cascadeLaunchRef.current = false;
     launchGenerationRef.current++;
     if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
     launchTimerRef.current = null;

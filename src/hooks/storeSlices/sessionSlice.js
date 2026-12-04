@@ -64,7 +64,7 @@ export const createSessionSlice = (set, get) => ({
     moveHistory: [],
     // Full wipe of Chaos & Disparity states to ensure a truly fresh cube
     chaosLevel: 0,
-    ...makeDisparityRuntimeDefaults(),
+    ...makeDisparityRuntimeDefaults(get()),
     blackHolePulse: 0,
     flipWaveOrigins: [],
     flipPulse: null,

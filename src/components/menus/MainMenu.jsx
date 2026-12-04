@@ -1189,9 +1189,9 @@ const CAROUSEL_MODES = [
   },
   {
     id: 'chaos', label: 'CHAOS', face: 'NZ',
-    how: 'Back the pair that outlasts the rest to win Parity Points.',
+    how: 'Heal tile cascades to buy power-ups, or forecast which pair survives.',
     // The launcher clamps every round to MAX_CHAOS_SIZE; the chip must say so.
-    chips: [`2×2 – ${MAX_CHAOS_SIZE}×${MAX_CHAOS_SIZE}`, 'Wager'],
+    chips: [`2×2 – ${MAX_CHAOS_SIZE}×${MAX_CHAOS_SIZE}`, 'Cascade · Forecast'],
     cta: 'PLAY',
   },
   {

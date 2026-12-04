@@ -15,6 +15,7 @@ let last = 0;
 // every TICK so the main thread can drop flip batches computed from a superseded cube
 // (e.g. TICKs already in flight when the player resets or shuffles the board).
 let workerGen = 0;
+let finalTick = null;
 
 const postTick = (payload) => self.postMessage({ type: 'TICK', payload: { ...payload, gen: workerGen } });
 
@@ -31,7 +32,9 @@ const schedule = () => {
     // Pass accumulated real ms so chain cooldowns run in wall-clock time.
     const payload = sim.chainTick(tickAcc);
     if (payload && payload.didWork) {
-      postTick({ ...payload, source: 'chain' });
+      const tick = { ...payload, source: 'chain' };
+      if (payload.winner?.length) finalTick = tick;
+      postTick(tick);
     }
     if (sim.isFinished()) running = false;
     tickAcc = 0;
@@ -73,12 +76,14 @@ self.onmessage = (e) => {
 
   switch (type) {
     case 'START': {
+      finalTick = null;
       workerGen = payload.gen ?? 0;
       sim = createChaosSim({
         cubies: payload.cubies,
         size: payload.size,
         chaosLevel: payload.chaosLevel,
         flipCap: payload.disparityFlipCap,
+        cascade: payload.cascade,
         explosionT: payload.explosionT ?? 0,
         animating: !!payload.animating,
         ignition: payload.ignition ?? null,
@@ -101,6 +106,9 @@ self.onmessage = (e) => {
       // any TICKs the main thread already has in flight carry the old gen and will
       // be dropped.
       if (payload.gen != null) workerGen = payload.gen;
+      // A heal may invalidate the winner message while it is in flight. The
+      // finished sim cannot tick again, so re-emit its frozen result at the new generation.
+      if (finalTick) { postTick(finalTick); break; }
       const revival = sim?.syncCubies(payload.cubies);
       // The incoming cube contradicted the death ledger (healed tiles the ledger
       // had buried). Report the revivals so the store's death list — and the
@@ -137,6 +145,7 @@ self.onmessage = (e) => {
       break;
 
     case 'STOP':
+      finalTick = null;
       running = false;
       if (timerId) {
         clearTimeout(timerId);

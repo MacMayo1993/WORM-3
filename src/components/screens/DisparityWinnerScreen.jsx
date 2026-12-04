@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../../hooks/useGameStore.js';
 import { bettingPalette, getFaceFromGridId } from '../../utils/disparityBetting.js';
+import { wormSkin } from '../../game/cascadeEconomy.js';
 import { predictionLabel } from '../../game/chaosExperience.js';
 import { XpRunSummary } from '../../progression/ProgressWidgets.jsx';
 import { Z, UI_FONT, HEADING_FONT, MONO_FONT } from '../../utils/uiTheme.js';
@@ -12,8 +13,8 @@ import DemoDialog from './DemoDialog.jsx';
 
 const sourceName = source => source === 'conway' ? 'Surface surge' : source === 'chain' ? 'Chain spread' : 'Chaos';
 export default function DisparityWinnerScreen({ onDismiss, primaryLabel = 'Play Again', onSecondary, secondaryLabel, onConfigure, demoNavigation = false }) {
-  const { winner, deaths, result, run, record, settings } = useGameStore(useShallow(s => ({
-    winner: s.disparityWinner, deaths: s.disparityDeaths, result: s.lastBetResult,
+  const { winner, deaths, result, run, record, settings, cascade, best, skin } = useGameStore(useShallow(s => ({
+    winner: s.disparityWinner, cascade: s.cascadeRun, skin: s.cascadeRun ? wormSkin(s.cascadeBests).name : null, best: s.cascadeBests[s.cascadeRun?.setup], deaths: s.disparityDeaths, result: s.lastBetResult,
     run: s.chaosExperience, record: s.chaosRecord, settings: s.settings,
   })));
   const paletteSettings = run?.paletteSettings || settings;
@@ -52,6 +53,16 @@ export default function DisparityWinnerScreen({ onDismiss, primaryLabel = 'Play 
         </div>
       </header>
       <div className="chaos-result-body">
+        {cascade && <section aria-label="Cascade results">
+          <div className="chaos-result-grid">
+            <div><strong>{cascade.score}</strong><small>Cascade score</small></div>
+            <div><strong>{cascade.biggest}</strong><small>Largest manual wave · pairs</small></div>
+            <div><strong>{best?.score ?? cascade.score}</strong><small>Best on this setup</small></div>
+          </div>
+          <p>Manual +{cascade.manualScore} · Pulse Worm +{cascade.helperScore} · Best wave on this setup {best?.biggest ?? cascade.biggest}</p>
+          <p>Pulse Worm color · {skin}{skin === 'Leaf' ? ' · Restore six distinct stickers in a round to earn Amber.' : skin === 'Amber' ? ' · Restore twelve to earn Aurora.' : ' · Twelve-sticker feat earned.'}</p>
+          <p>Purchased · Amplifier ×{cascade.amplifier} · Pulse Worm ×{Number(cascade.worm)} · Bridge Pulse ×{cascade.bridgesBought}</p>
+        </section>}
         <div className="chaos-result-call" data-won={result?.won}>
           <ChaosGlyph kind={result?.won ? 'trophy' : 'storm'} />
           <div>

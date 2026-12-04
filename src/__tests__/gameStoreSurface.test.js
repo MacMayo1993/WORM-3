@@ -88,7 +88,7 @@ const EXPECTED_KEYS = [
   'setWormDeathDetails', 'setWormElementalTheme', 'setWormGamePhase', 'setWormHat', 'setWormHealedCount',
   'setWormHealerMode', 'setWormHealingProgress', 'setWormOnFlippedTile', 'setWormOrbCount',
   'setWormOrbInventory', 'setWormPaused', 'setWormPhase', 'setWormPowerups',
-  'setWormSessionOrbs', 'setWormShowTrail', 'setWormSkin', 'setWormSpecials',
+  'cascadeRun', 'cascadeBests', 'setWormSessionOrbs', 'setWormShowTrail', 'setWormSkin', 'setWormSpecials',
   'setWormCameraZoom', 'setWormSpeed', 'setWormTimeAlive', 'setWormTunnelCount',
   'setWormholeInterval', 'settings', 'showAntipodalPiP', 'showCursor',
   'showCutscene', 'showDevConsole', 'showDisparityWinner', 'showFirstFlipCaption',

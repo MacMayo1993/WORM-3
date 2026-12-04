@@ -6,6 +6,7 @@
  */
 
 import { chaosBoard, newChaosExperience, recordChaosTick, chaosRecap, readChaosRecord, predictionFaces } from '../../game/chaosExperience.js';
+import { readCascadeBests, completeCascade } from '../../game/cascadeEconomy.js';
 import { getStoreItem } from '../../utils/storeCatalog.js';
 import { persistedState } from './persistedState.js';
 
@@ -13,8 +14,11 @@ export const createDisparitySlice = (set, get) => ({
   chaosExperience: null,
   chaosFocusFaces: [],
   chaosRecord: readChaosRecord(),
+  cascadeRun: null,
+  cascadeBests: readCascadeBests(),
   setChaosFocusFaces: faces => set({ chaosFocusFaces: faces }),
-  startChaosExperience: () => set(state => ({
+  startChaosExperience: (cascadeRun = get().cascadeRun) => set(state => ({
+    cascadeRun,
     chaosExperience: state.wormHealerMode ? null : newChaosExperience(state),
     chaosFocusFaces: state.wormHealerMode ? [] : predictionFaces(state.activeBet),
   })),
@@ -30,7 +34,9 @@ export const createDisparitySlice = (set, get) => ({
     if (state.demoMode || state.currentLevel || state.wormHealerMode) return { chaosExperience: recap };
     const rec = state.chaosRecord;
     const prediction = recap.predictionResult;
-    return { chaosExperience: recap, chaosRecord: {
+    return { chaosExperience: recap,
+      cascadeBests: state.cascadeRun ? completeCascade(state.cascadeBests, state.cascadeRun, run.healedIds.length) : state.cascadeBests,
+      chaosRecord: {
       rounds: rec.rounds + 1,
       predictions: rec.predictions + (prediction && !prediction.push ? 1 : 0),
       correct: rec.correct + (prediction?.won ? 1 : 0),
