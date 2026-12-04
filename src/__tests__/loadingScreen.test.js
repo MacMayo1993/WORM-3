@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ANTIPODAL_COLOR } from '../utils/constants.js';
 import { PAPER_GRID, glslFloat, glslVec3, paperShiftX, paperShiftY } from '../utils/paperGrid.js';
-import { LOADING_CUBE, PLASTIC_CAP, RING, SHADE, WAVE_SPREAD } from '../components/screens/loadingCube.js';
-import { TILT } from '../components/screens/loadingPlay.js';
+import { LOADING_CUBE, RING, SHADE, WAVE_SPREAD } from '../components/screens/loadingCube.js';
 import { RUBIKS_FACE_COLORS } from '../utils/constants.js';
 import {
   FALL,
@@ -60,10 +59,19 @@ describe('loading cube', () => {
 
   it('leaves out the bottom cap, which the cube, seen from above, never turns to the viewer', () => {
     expect(faces.some((f) => f.side === 'bottom')).toBe(false);
-    // The steepest the cube ever pitches back: its sway's shallowest tilt less a full lean.
-    const sway = [...keyframes('wl-sway').matchAll(/rotateX\((-?[\d.]+)deg\)/g)].map((m) => Number(m[1]));
-    expect(sway).toHaveLength(2);
-    expect(Math.max(...sway) + TILT.turn[1]).toBeLessThan(-10);
+    expect(css).toMatch(/\.wl-cube \{[^}]*transform: rotateX\(-24deg\)/);
+  });
+
+  // A turning cube stuttered on phones: it falls at one angle, and only its
+  // stickers flip (a squeeze, not a turn).
+  it('never rotates as it falls', () => {
+    for (const name of ['wl-sway', 'wl-twist', 'wl-shade-turn']) expect(css).not.toContain(`@keyframes ${name}`);
+    const cubeCss = css.slice(css.indexOf('.wl-cube {'), css.indexOf("/* The cube's shadow"));
+    for (const [, rule] of cubeCss.matchAll(/animation: ([a-z-]+)/g)) expect(rule).toBe('wl-flip');
+    expect(keyframes('wl-flip')).not.toContain('rotate');
+    expect(keyframes('wl-fall')).not.toContain('rotate');
+    const scene = readFileSync('src/components/screens/LoadingScene.jsx', 'utf8');
+    expect(scene).not.toMatch(/wl-spin|wl-tilt/);
   });
 
   it('paints each face as one image: no sticker elements, no masks', () => {
@@ -80,24 +88,17 @@ describe('loading cube', () => {
       // A strip is one row of three cubies, a cap three rows.
       expect(own).toContain(face.cap ? 'viewBox="0 0 120 120"' : 'viewBox="0 0 120 40"');
     }
-    expect(svg(PLASTIC_CAP)).not.toContain('<use');
-    // Two layers a stickered face and one for the plastic cap, per cube.
-    expect(faces.length * 2 + 1).toBeLessThanOrEqual(30);
+    // Two layers a stickered face, per cube.
+    expect(faces.length * 2).toBeLessThanOrEqual(30);
   });
 
-  it('paints the shade of every face that holds still, and shades the twisting strips live with the same light', () => {
-    for (const layer of LOADING_CUBE) {
-      for (const face of layer.faces) {
-        const painted = svg(face.own).match(/fill="#000" fill-opacity="([\d.]+)"/)?.[1];
-        const live = layer.key === 'top' && !face.cap;
-        if (live || SHADE[face.side] === 0) expect(painted).toBeUndefined();
-        else expect(Number(painted)).toBe(SHADE[face.side]);
-      }
+  it('paints the shade of every face into its image', () => {
+    for (const face of faces) {
+      const painted = svg(face.own).match(/fill="#000" fill-opacity="([\d.]+)"/)?.[1];
+      if (SHADE[face.side] === 0) expect(painted).toBeUndefined();
+      else expect(Number(painted)).toBe(SHADE[face.side]);
     }
-    for (const side of RING) {
-      const rule = css.match(new RegExp(`\\.wl-${side} \\{([^}]+)\\}`))[1];
-      expect(Number(rule.match(/--wl-shade: ([\d.]+)/)?.[1] ?? 0)).toBe(SHADE[side]);
-    }
+    expect(css).not.toContain('--wl-shade');
   });
 
   it('flips each face by squeezing its own colours shut over its antipodal ones, on the compositor', () => {
@@ -112,11 +113,10 @@ describe('loading cube', () => {
     for (const face of faces) expect(face.antipode).toBe(ANTIPODAL_COLOR[face.color]);
   });
 
-  it('twists only the top layer, which carries a full ring of strips and a cap', () => {
+  it('carries a full ring of strips on every layer and a cap on the top one', () => {
     const [top, mid, bottom] = LOADING_CUBE;
     expect(top.faces.map((f) => f.side)).toEqual([...RING, 'top']);
     expect(mid.faces.map((f) => f.side)).toEqual(RING);
-    expect(mid.plastic).toEqual(['top']);
     expect(bottom.faces.map((f) => f.side)).toEqual(RING);
   });
 
@@ -138,7 +138,7 @@ describe('loading cube', () => {
 describe('loading screen timing', () => {
   it('shares the fall between the portals with the stylesheets', () => {
     expect(css).toContain(`--wl-beat: ${FALL.period}s;`);
-    // The top layer turns a half twist every other fall, so the full cycle is four.
+    // The flip wave turns the stickers and back over four falls.
     expect(css).toContain(`--wl-cycle: ${FALL.period * 4}s;`);
     expect(shellCss).toContain(`--wl-drop: calc(var(--wl-cube) * ${FALL.drop});`);
     const fall = keyframes('wl-fall');

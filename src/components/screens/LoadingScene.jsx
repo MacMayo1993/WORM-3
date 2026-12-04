@@ -6,9 +6,9 @@
  * The same black-plastic cube with glossy classic stickers as IntroScene drops
  * out of a portal hanging above, falls into the wormhole in the paper, and comes
  * straight back out of the portal above — mid-transit it is split between them,
- * as much of it out of the top portal as has sunk into the paper. On the way its top layer
- * gives a half twist, and the sticker flip wave turns the cube to its antipodal
- * colours and back. LoadingPortal draws the waving paper and both portals.
+ * as much of it out of the top portal as has sunk into the paper. It falls
+ * straight and never rotates; on the way the sticker flip wave turns it to its
+ * antipodal colours and back. LoadingPortal draws the waving paper and both portals.
  *
  * The cube is pure CSS 3D, animated on the compositor so it keeps moving while
  * the main thread is busy parsing; the paper and portals are 2D canvases (never
@@ -16,18 +16,18 @@
  *
  * It is also a toy (loadingPlay.js): holding anywhere dives faster
  * (every animation and both canvases
- * speed up together, with speed lines round the shaft), a tap kicks the cube
- * into a spin and rings both portals, and MOBI keeps count of the loops with a
- * line every couple of them. The view tilts with the mouse, a finger held on
- * the cover, or a phone's own tilt (where the browser offers it without a
- * permission prompt): the scene slides over the paper and the cube turns.
+ * speed up together, with speed lines round the shaft), a tap rings both
+ * portals, and MOBI keeps count of the loops with a line every couple of them.
+ * The view tilts with the mouse, a finger held on the cover, or a phone's own
+ * tilt (where the browser offers it without a permission prompt): the scene
+ * slides over the paper, and the cube does not turn.
  *
  * Lazy-loaded by LoadingScreen, with its stylesheet, to keep both off the
  * initial route; preloadAssets.js warms the chunk during the opening.
  */
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CUBE_YAW, LOADING_CUBE, PLASTIC_CAP } from './loadingCube.js';
+import { CUBE_YAW, LOADING_CUBE } from './loadingCube.js';
 import { EXIT_RIM_DEPTH, LOADING_START_PHASE, shaftClipPath, shaftFadeMask } from './loadingWormhole.js';
 import { createLoadingPlay, openingLine, orientationAim, pointerAim } from './loadingPlay.js';
 import { prefersReducedMotion } from '../../utils/device.js';
@@ -47,27 +47,17 @@ function Face({ face }) {
   );
 }
 
-const PLASTIC_STYLE = { backgroundImage: PLASTIC_CAP };
-
+// Held at one angle for the whole fall: nothing here rotates.
 const Cube = React.memo(function Cube() {
   return (
-    // The viewer's lean turns this (loadingPlay.js); the cube inside keeps its own sway.
-    <div className="wl-tilt">
-      <div className="wl-cube" style={{ '--wl-yaw': `${CUBE_YAW}deg` }}>
-        {/* A tap spins this about the cube's own vertical axis. */}
-        <div className="wl-spin">
-          {LOADING_CUBE.map((layer) => (
-            <div key={layer.key} className={`wl-layer wl-layer-${layer.key}`}>
-              {layer.faces.map((face) => (
-                <Face key={face.side} face={face} />
-              ))}
-              {layer.plastic.map((side) => (
-                <div key={side} className={`wl-face wl-cap wl-${side}`} style={PLASTIC_STYLE} />
-              ))}
-            </div>
+    <div className="wl-cube" style={{ '--wl-yaw': `${CUBE_YAW}deg` }}>
+      {LOADING_CUBE.map((layer) => (
+        <div key={layer.key} className={`wl-layer wl-layer-${layer.key}`}>
+          {layer.faces.map((face) => (
+            <Face key={face.side} face={face} />
           ))}
         </div>
-      </div>
+      ))}
     </div>
   );
 });

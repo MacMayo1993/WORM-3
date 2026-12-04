@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { FALL, PASS_AT, funnelPoint } from '../components/screens/loadingWormhole.js';
 import { getFusion } from '../worm/healerWorm/elementalFusion.js';
 import {
@@ -20,7 +20,6 @@ import {
   pointerAim,
   portalOpen,
   TIP_MS,
-  tiltRotate,
   tiltToward,
   warpLevel,
   warpRate
@@ -308,9 +307,10 @@ describe('MOBI on the loading cover', () => {
 });
 
 describe('the tilt', () => {
-  // A scene that records what the controller writes to it and its two cubes.
+  // A scene that records what the controller writes to it, and the cubes and
+  // wrappers a lean or a press could once rotate.
   function tiltScene() {
-    const cubes = [{ style: { rotate: '' } }, { style: { rotate: '' } }];
+    const cubes = [{ style: { rotate: '' }, animate: vi.fn() }, { style: { rotate: '' }, animate: vi.fn() }];
     const writes = [];
     const style = {};
     Object.defineProperty(style, 'transform', {
@@ -324,7 +324,7 @@ describe('the tilt', () => {
       style,
       cubes,
       writes,
-      querySelectorAll: (sel) => (sel === '.wl-tilt' ? cubes : [])
+      querySelectorAll: (sel) => (/wl-(tilt|spin|cube)/.test(sel) ? cubes : [])
     };
   }
 
@@ -394,11 +394,20 @@ describe('the tilt', () => {
     expect(Math.abs(out.x)).toBeLessThan(0.05);
   });
 
-  it('turns the cube to show the side the viewer leans toward', () => {
-    expect(tiltRotate(0, 0)).toBe('0 1 0 0deg');
-    // Leaning right is a turn about the vertical, the negative way in CSS.
-    expect(tiltRotate(1, 0)).toBe(`0.0000 -1.0000 0 ${TILT.turn[0].toFixed(3)}deg`);
-    expect(tiltRotate(0, 1)).toBe(`1.0000 0.0000 0 ${TILT.turn[1].toFixed(3)}deg`);
+  // A turning cube stuttered on phones: a lean slides the scene, and neither a
+  // lean nor a press ever rotates the cube.
+  it('never rotates the cube, for a lean or a press', () => {
+    const scene = tiltScene();
+    const play = createLoadingPlay({ scene, line: fakeText(), badge: fakeText() });
+    play.aim('pointer', 1, -1);
+    play.press();
+    run(play, { from: { now: 0, t: 0 }, ms: 1500 });
+    play.release();
+    for (const cube of scene.cubes) {
+      expect(cube.style.rotate).toBe('');
+      expect(cube.animate).not.toHaveBeenCalled();
+    }
+    expect(scene.style.transform).toMatch(/translate3d/);
   });
 
   it('slides the scene opposite the lean, writes nothing at rest, and clears itself once back level', () => {
@@ -411,14 +420,12 @@ describe('the tilt', () => {
     const [, x, y] = scene.style.transform.match(/translate3d\((-?[\d.]+)px, (-?[\d.]+)px/).map(Number);
     expect(x).toBeCloseTo(-TILT.near, 0);
     expect(y).toBeCloseTo(TILT.near, 0);
-    expect(scene.cubes[0].style.rotate).toBe(scene.cubes[1].style.rotate);
     const moving = scene.writes.length;
     run(play, { from: at, ms: 500 });
     expect(scene.writes.length - moving).toBeLessThan(5);
     play.aim('pointer', 0, 0, false);
     run(play, { from: at, ms: 3000 });
     expect(scene.style.transform).toBe('');
-    expect(scene.cubes[0].style.rotate).toBe('');
   });
 
   it('prefers a pointer to the phone, and ignores sensor jitter', () => {
