@@ -3,6 +3,7 @@ import { buildTunnelPathForTunnel } from '../worm/wormLogic.js';
 import { makeTunnelPath, TUNNEL_MINI_FACE_R, tunnelDockWidth, tunnelRiderDockWidth } from '../utils/tunnelPath.js';
 import { CORE_ZOOM_MAX } from './antipodalCore.js';
 import { isTrefoilRoute } from '../utils/trefoilRoute.js';
+import { RIDE_XRAY_EDGE, RIDE_XRAY_TINT } from './rideXray.js';
 
 // Retain both docks and the centre even when the arms are very unequal.
 // Extra shoulder samples keep the opening on the actual curved ride at 1–6x zoom.
@@ -57,6 +58,8 @@ export function makeCorePassage() {
       uSightEnd: { value: new THREE.Vector3() },
       uCoreRoomCenter: { value: new THREE.Vector3() },
       uCoreRoomHalf: { value: 0 },
+      uCoreXray: { value: 0 },
+      uCoreXrayHalf: { value: 0 },
       uPassageRadius: { value: coreOpeningRadius(3) },
       uPassagePoints: { value: Array.from({ length: CORE_PASSAGE_POINTS }, () => new THREE.Vector3()) }
     }
@@ -149,3 +152,35 @@ float portalDistance(vec3 point) {
   return min(bore, max(d.x, max(d.y, d.z)));
 }
 `;
+
+ // Use the rendering camera so the internal mirror probe retains opaque walls.
+export const coreXrayGLSL = `
+uniform float uCoreXray, uCoreXrayHalf;
+float coreXray(vec3 point) {
+  if (uCoreXray <= 0.0 || uCoreXrayHalf <= 0.0) return 0.0;
+  vec3 eye = cameraPosition - uCoreRoomCenter;
+  vec3 a = abs(eye);
+  if (max(a.x, max(a.y, a.z)) <= uCoreXrayHalf) return 0.0;
+  vec3 radial = point - uCoreRoomCenter;
+  float facing = abs(dot(radial, normalize(eye))) / max(length(radial), 0.00001);
+  return uCoreXray * smoothstep(${RIDE_XRAY_EDGE[0]}, ${RIDE_XRAY_EDGE[1]}, facing);
+}
+bool coreXrayHides(vec3 point) {
+  vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
+  vec2 lo = mod(cell, 2.0), hi = floor(cell * 0.5);
+  float threshold = (4.0 * mod(2.0 * lo.x + 3.0 * lo.y, 4.0)
+    + mod(2.0 * hi.x + 3.0 * hi.y, 4.0) + 0.5) / 16.0;
+  return threshold < coreXray(point);
+}
+`;
+const withCoreXray = source => source.replace('float portalDistance(', 'float corePhysicalDistance(')
+  + coreXrayGLSL + `
+float portalDistance(vec3 point) {
+  if (coreXrayHides(point)) return -1.0;
+  return corePhysicalDistance(point);
+}
+`;
+export const coreGlassRoomGLSL = withCoreXray(coreRoomCutoutGLSL);
+export const coreGlassMirrorGLSL = withCoreXray(corePassageGLSL);
+export const coreGlassSurfaceGLSL = `gl_FragColor.rgb = mix(gl_FragColor.rgb,
+  vec3(0.84, 0.95, 1.0), ${RIDE_XRAY_TINT} * coreXray(vPortalPosition));`;
