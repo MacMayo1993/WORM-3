@@ -29,6 +29,10 @@ test('plays Cascade from the CHAOS card, earns Charge and opens its shop @phone'
       const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
     });
     expect(fits).toBe(true);
+    const popup = await page.locator('.cascade-float').boundingBox();
+    const bar = await page.getByRole('banner').boundingBox();
+    expect(popup.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(popup.y + popup.height).toBeLessThan(viewport.height / 2);
   }
   const worm = page.getByRole('button', { name: 'Pulse Worm · 12', exact: true });
   await expect(async () => {

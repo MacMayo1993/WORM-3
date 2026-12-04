@@ -656,7 +656,7 @@ const CubeAssembly = React.memo(({
           const store = useGameStore.getState();
 
           if (store.chaosLevel > 0) {
-            if (store.disparityWinner || healInput.current?.tap({ x, y, z, dirKey }, { x: clientX, y: clientY }) || store.cascadeRun) {
+            if (store.disparityWinner || healInput.current?.tap({ x, y, z, dirKey }) || store.cascadeRun) {
               dragStartRef.current = null;
               setDragStart(null);
               controlsEnabledRef.current = true;

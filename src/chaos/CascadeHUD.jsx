@@ -60,12 +60,15 @@ export default function CascadeHUD({ run, ended, finalSix }) {
       <small className="cascade-keys">J selects a visible tile · Enter heals</small>
     </div>}
     <span className="cascade-reader" role="status">{run.announcement}</span>
-    {!ended && createPortal(run.labels.map(label => <div className="cascade-float" aria-hidden="true" key={label.id}
-      style={{ left: label.point ? 'clamp(60px, '+label.point.x+'px, calc(100% - 60px))' : '50%',
-        top: label.point ? 'clamp(65px, '+label.point.y+'px, calc(100% - 90px))' : '33%' }}>
-      <div key={label.at} className="cascade-value" data-reduced={reduced || undefined} data-helper={label.helper || undefined} data-record={label.record || undefined}>
-        <b>{label.helper && <WormIcon color={skinColor} />}+{label.gain}</b><small>{label.helper ? 'Worm repair' : label.stickers + ' restored'}</small>
-      </div>
-    </div>), document.body)}
+    {!ended && run.labels.length > 0 && createPortal(
+      <div className="cascade-float" aria-hidden="true">
+        {run.labels.map(label => (
+          <div key={label.id + ':' + label.at} className="cascade-value" data-reduced={reduced || undefined}
+            data-helper={label.helper || undefined} data-record={label.record || undefined}>
+            <b>{label.helper && <WormIcon color={skinColor} />}+{label.gain}</b>
+            <small>{label.helper ? 'Worm repair' : label.stickers + ' restored'}</small>
+          </div>
+        ))}
+      </div>, document.body)}
   </div>;
 }
