@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CORE_MIRROR_HALF, corePassageGLSL } from './corePassage.js';
+import { CORE_MIRROR_HALF, coreGlassMirrorGLSL } from './corePassage.js';
 import { withPortalCutout } from './portalCutout.js';
 import { createPlayStickerGeometry } from './rubiksPiece.js';
 import { makeCoreChamberLight, coreChamberLightGLSL } from './coreChamberLight.js';
@@ -133,7 +133,7 @@ export function createCoreMirrorRoom(size, uniforms) {
   const material = withPortalCutout(new THREE.ShaderMaterial({
     name: 'anticube-mirror', uniforms: mirrorUniforms, vertexShader, fragmentShader, toneMapped: false,
     extensions: { derivatives: true },
-  }), uniforms, corePassageGLSL, 'core-mirror');
+  }), uniforms, coreGlassMirrorGLSL, 'core-glass-mirror');
   const tiles = new THREE.InstancedMesh(geometry, material, 6 * (size + 6) * (size + 6));
   tiles.name = 'anticube-mirror-tiles';
   tiles.frustumCulled = false;
@@ -162,7 +162,7 @@ export function createCoreMirrorRoom(size, uniforms) {
   tiles.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(tiles.instanceMatrix.count * 3).fill(0.7), 3);
   const backingGeometry = new THREE.BoxGeometry(CORE_MIRROR_HALF * 2 + .001, CORE_MIRROR_HALF * 2 + .001, CORE_MIRROR_HALF * 2 + .001);
   const backingMaterial = withPortalCutout(new THREE.MeshBasicMaterial({ color: '#10161f', side: THREE.BackSide }),
-    uniforms, corePassageGLSL, 'core-mirror-backing');
+    uniforms, coreGlassMirrorGLSL, 'core-glass-mirror-backing');
   const backing = new THREE.Mesh(backingGeometry, backingMaterial);
   group.add(backing, tiles);
   let keys = coreMirrorTileKeys(size), layoutSignature = '', tintIndex = null, tintRgb = null;
