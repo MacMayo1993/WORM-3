@@ -549,7 +549,7 @@ export default function WORM3() {
   // These local screens precede wormHealerMode, so wormPaused cannot gate them.
   useRandomMode(showMobiIntro || showWormModeWizard || showRandomWizard);
 
-  const launchWithMobi = useCallback((lines, modeName, postAction, { previewScene = false } = {}) => {
+  const launchWithMobi = useCallback((lines, modeName, postAction, { previewScene = false, coverAfterIntro = !previewScene } = {}) => {
     setMobiLines(lines);
     setMobiModeName(modeName);
     setMobiPreviewScene(previewScene);
@@ -558,7 +558,10 @@ export default function WORM3() {
       setMobiLoadToken(t => t + 1);
       armSceneGate(modeName, { eager: true, z: Z.INTRO + 1 });
     }
-    pendingMobiAction.current = postAction;
+    pendingMobiAction.current = () => {
+      postAction();
+      if (coverAfterIntro) armSceneGate(modeName || 'Loading');
+    };
     setShowMobiIntro(true);
   }, [armSceneGate]);
 
@@ -1032,10 +1035,7 @@ export default function WORM3() {
     const action = pendingMobiAction.current;
     pendingMobiAction.current = null;
     action?.();
-    // WORM already loaded behind the cover before Mobi appeared. Only modes
-    // whose scene was deferred until dismissal need a loading gate here.
-    if (!mobiPreviewScene) armSceneGate(mobiModeName || 'Loading');
-  }, [armSceneGate, mobiModeName, mobiPreviewScene]);
+  }, []);
 
   const handleWormWizardCancel = useCallback(() => {
     clearMegaReducedFXOverride();

@@ -330,7 +330,7 @@ export default function UILayer({
 
         {/* Disparity Betting Screen — intercepts before chaos starts */}
         <ScreenTransition show={showDisparityBetting}>
-          <Suspense fallback={<ScreenFallback label="Loading" />}>
+          <Suspense fallback={null}>
             <DisparityBettingScreen onBetPlaced={onBetPlaced} onSkip={onBetSkipped} speedThresholdSec={speedThresholdSec} settings={chaosPreview} onBack={onBetBack} />
           </Suspense>
         </ScreenTransition>

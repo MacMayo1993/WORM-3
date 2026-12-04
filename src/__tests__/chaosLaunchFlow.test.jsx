@@ -45,9 +45,9 @@ beforeEach(async () => {
     setVisualMode: (m) => { calls.visualMode = m; },
     setFlipMode: vi.fn(),
     setShowTunnels: (v) => { calls.tunnels = v; },
-    launchWithMobi: (_lines, _name, post) => {
+    launchWithMobi: (_lines, _name, post, options) => {
       // What the player sees under the intro.
-      calls.intro = { size: useGameStore.getState().size, visualMode: calls.visualMode, scene: calls.settings?.backgroundTheme, post };
+      calls.intro = { size: useGameStore.getState().size, visualMode: calls.visualMode, scene: calls.settings?.backgroundTheme, post, options };
     },
     mobiLines: []
   };
@@ -101,9 +101,9 @@ describe('chaos launch', () => {
     expectSaved();
   });
 
-  it('builds the chosen cube before Mobi’s intro plays', async () => {
+  it('previews the Forecast cube and reveals it directly after Mobi', async () => {
     await launch();
-    expect(calls.intro).toMatchObject({ size: 5, visualMode: 'neon', scene: 'forest' });
+    expect(calls.intro).toMatchObject({ size: 5, visualMode: 'neon', scene: 'forest', options: { coverAfterIntro: false } });
     expect(useGameStore.getState().cubies).toHaveLength(5);
     expect(calls.tunnels).toBe(true);
   });
@@ -284,6 +284,7 @@ describe('chaos launch', () => {
 it('launches standalone Cascade with fresh resources, bypasses wagering, and replays the same setup', async () => {
   await act(async () => out.current.handleDisparitySetupComplete({ ...WIZARD, chaosRules: 'cascade' }));
   expect(out.current.showDisparityBetting).toBe(false);
+  expect(calls.intro.options).toMatchObject({ coverAfterIntro: false });
   async function ignite(firstLaunch = true) {
     if (firstLaunch) await act(async () => calls.intro.post());
     await act(async () => { vi.advanceTimersByTime(60); });
