@@ -41,6 +41,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { resolveColors } from '../utils/colorSchemes.js';
 import { liveRotation, setLiveRotation, resetLiveRotation, syncRotationFrame } from '../worm/liveRotation.js';
 import { createOpeningTurn, advanceOpeningTurn } from '../worm/healerWorm/openingRotation.js';
+const playerControlsChaosCamera = state => !state.wormHealerMode && !state.currentLevelData &&
+  (state.chaosOpening || state.chaosLevel > 0);
+
 const jumpRescueActive = () => {
   const state = useGameStore.getState();
   return state.wormJumpRescueActive || state.wormPhase === 'falling';
@@ -123,6 +126,7 @@ const CubeAssembly = React.memo(({
     settings,
     chaosLevel,
     chaosIgnitionShown,
+    chaosCamera,
     cameraOrbitRequest,
     cameraOrbitDir,
     demoStep,
@@ -148,6 +152,7 @@ const CubeAssembly = React.memo(({
       rotationEpoch: s.rotationEpoch,
       settings: s.settings,
       chaosLevel: s.chaosLevel,
+      chaosCamera: playerControlsChaosCamera(s),
       // The first-strike pick: its marker is only mounted while the round waits.
       chaosIgnitionShown: s.chaosLevel === 0 && (s.chaosIgnitionPicking || !!s.chaosIgnition),
       cameraOrbitRequest: s.cameraOrbitRequest,
@@ -295,12 +300,15 @@ const CubeAssembly = React.memo(({
   onClearTileSelectionRef.current = onClearTileSelection;
 
   const onPointerDown = useCallback(({ pos, worldPos, event }) => {
-    if (useGameStore.getState().wormHealerMode || jumpRescueActive()) return;
+    const state = useGameStore.getState();
+    if (state.wormHealerMode || jumpRescueActive()) return;
     if (animStateRef.current) return;
     if (gsapAnimRef.current) return;
 
     // Get the native event - R3F wraps it
     const nativeEvent = event.nativeEvent || event;
+    const chaosTap = playerControlsChaosCamera(state);
+    if (chaosTap && (nativeEvent.isPrimary === false || (!state.chaosIgnitionPicking && !state.chaosLevel))) return;
 
     // Get coordinates - try multiple sources for compatibility
     let screenX, screenY;
@@ -319,8 +327,7 @@ const CubeAssembly = React.memo(({
       screenY = -event.pointer?.y * window.innerHeight / 2 + window.innerHeight / 2;
     }
 
-    // Prevent default to stop touch scrolling and other gestures
-    if (nativeEvent.preventDefault) nativeEvent.preventDefault();
+    // R3F registers pointerdown as passive. Canvas touch-action owns browser scrolling.
     if (event.stopPropagation) event.stopPropagation();
 
     // Immediately clear any tile selection UI when touching the cube
@@ -353,6 +360,13 @@ const CubeAssembly = React.memo(({
       shiftKey: nativeEvent.shiftKey || event.shiftKey,
       isRightClick: (nativeEvent.button === 2) || (event.button === 2)
     };
+
+    // Let the trackball see both fingers, even when the first lands on a sticker.
+    // A CHAOS press is only a possible tap until the gesture ends.
+    if (chaosTap) {
+      dragStartRef.current = { ...dragData, chaosTap: true, pointerId: nativeEvent.pointerId };
+      return;
+    }
 
     dragStartRef.current = dragData; // Set ref immediately for listeners
     setDragStart(dragData);
@@ -398,6 +412,12 @@ const CubeAssembly = React.memo(({
       return { clientX: e.clientX, clientY: e.clientY };
     };
 
+    const cancelPinchedTap = e => {
+      if (e.pointerType === 'touch' && !e.isPrimary && dragStartRef.current?.chaosTap) {
+        dragStartRef.current = null;
+      }
+    };
+
     const move = e => {
       if (useGameStore.getState().wormHealerMode || jumpRescueActive()) return;
       const ds = dragStartRef.current;
@@ -406,6 +426,11 @@ const CubeAssembly = React.memo(({
       const { clientX, clientY } = getClientCoords(e);
       const dx = clientX - ds.screenX, dy = clientY - ds.screenY;
       const dist = Math.hypot(dx, dy);
+
+      if (ds.chaosTap) {
+        if (e.pointerId === ds.pointerId && dist >= DRAG_THRESHOLD) dragStartRef.current = null;
+        return;
+      }
 
       if (dist > DRAG_THRESHOLD && longPressTimerRef.current) {
         clearTimeout(longPressTimerRef.current);
@@ -502,6 +527,13 @@ const CubeAssembly = React.memo(({
 
       const ds = dragStartRef.current;
       if (!ds) return;
+
+      if (ds.chaosTap) {
+        if (e.pointerId !== ds.pointerId) return;
+        dragStartRef.current = null;
+        const state = useGameStore.getState();
+        if (!playerControlsChaosCamera(state) || (!state.chaosLevel && !state.chaosIgnitionPicking)) return;
+      }
 
       if (jumpRescueActive() && !liveDragRef.current) {
         dragStartRef.current = null;
@@ -645,10 +677,12 @@ const CubeAssembly = React.memo(({
 
     // Use pointer events only - they handle mouse, touch, and pen uniformly
     // Adding both pointer and touch events causes double-firing on touch devices
+    window.addEventListener('pointerdown', cancelPinchedTap, true);
     window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     return () => {
+      window.removeEventListener('pointerdown', cancelPinchedTap, true);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -756,7 +790,7 @@ const CubeAssembly = React.memo(({
     wasExploding.current = false;
     prevEfRef2.current = 0;
     reframeTime.current = 0;
-  }, [demoStep]);
+  }, [demoStep, chaosCamera]);
 
   // Spin-energy tracking for reactive tile styles (orbChamber): derive the
   // rotation's angular speed from liveRotation.angle frame-to-frame, feed it to
@@ -791,7 +825,8 @@ const CubeAssembly = React.memo(({
 
 
   useFrame((_state, delta) => {
-    const ef = Math.max(explosionFactorRef.current, wormHealerMode ? 0 : raisedCubieExtent());
+    // Storm-driven sticker lifts must never pull the player away from a tile.
+    const ef = Math.max(explosionFactorRef.current, wormHealerMode || chaosCamera ? 0 : raisedCubieExtent());
     const isExploding = ef > 0;
 
     // Capture camera distance the frame explosion starts
@@ -1341,7 +1376,7 @@ const CubeAssembly = React.memo(({
             noRotate={false}
             minDistance={5}
             maxDistance={MAX_DISTANCE_BY_SIZE[size] || 28}
-            enabled={!wormHealerMode && !animState && !dragStart && controlsEnabledRef.current && !wormTunnelActive}
+            enabled={!wormHealerMode && !wormTunnelActive && (chaosCamera || (!animState && !dragStart && controlsEnabledRef.current))}
             staticMoving={false}
             dynamicDampingFactor={isTouchDevice ? 0.15 : 0.08}
             rotateSpeed={isTouchDevice ? 0.8 : 1.2}

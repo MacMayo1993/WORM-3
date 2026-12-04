@@ -204,7 +204,11 @@ function CameraManager({ showWelcome, showMainMenu, cameraZ, previewScene, hero 
   useEffect(() => {
     const stop = () => { swing.current = null; };
     gl.domElement.addEventListener('pointerdown', stop);
-    return () => gl.domElement.removeEventListener('pointerdown', stop);
+    gl.domElement.addEventListener('wheel', stop, { passive: true });
+    return () => {
+      gl.domElement.removeEventListener('pointerdown', stop);
+      gl.domElement.removeEventListener('wheel', stop);
+    };
   }, [gl]);
   useFrame((_, delta) => {
     const s = swing.current;

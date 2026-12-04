@@ -263,6 +263,8 @@ export function useDisparityGame({
 
     pendingDisparityLevelRef.current = wizardSettings.disparityLevel;
     applyChaosSetup(wizardSettings, reset);
+    // The standalone camera is player-controlled from the first scramble turn.
+    useGameStore.setState({ chaosOpening: pickIgnition });
     cascadeLaunchRef.current = cascade;
 
     // Generate forward scramble moves, then compute the exact reverse sequence.
@@ -392,8 +394,7 @@ export function useDisparityGame({
     if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
     launchTimerRef.current = null;
     setDisparityCountdown(null);
-    stopIgnitionPick();
-    useGameStore.getState().setChaosIgnition(null);
+    useGameStore.setState({ chaosOpening: false, chaosIgnitionPicking: false, chaosIgnition: null });
     // A wager stamped for a round that never went live was never at stake. A live
     // round's bet is refunded by the chaos worker's STOP transition, but a round
     // abandoned before GO (Leave on the first-strike prompt, Home, reset, a mode
@@ -410,14 +411,14 @@ export function useDisparityGame({
       clearTimeout(disparitySolveIntervalRef.current);
       disparitySolveIntervalRef.current = null;
     }
-  }, [stopIgnitionPick]);
+  }, []);
 
   useEffect(() => () => {
     launchGenerationRef.current++;
     clearTimeout(launchTimerRef.current);
     clearTimeout(disparitySolveIntervalRef.current);
     disparitySolveActiveRef.current = false;
-    useGameStore.getState().setChaosIgnitionPicking(false);
+    useGameStore.setState({ chaosOpening: false, chaosIgnitionPicking: false });
   }, []);
 
   return {

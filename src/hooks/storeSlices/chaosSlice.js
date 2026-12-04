@@ -27,6 +27,7 @@ export const createChaosSlice = (set, get) => ({
   chaosIgnition: null,
   // True while the round waits for that pick — taps choose a tile instead of flipping.
   chaosIgnitionPicking: false,
+  chaosOpening: false,
 
   triggerCameraOrbit: (dir) => set(state => ({ cameraOrbitDir: dir, cameraOrbitRequest: state.cameraOrbitRequest + 1 })),
   // The wizard caps its own size picker, but the in-game menu and C shortcut

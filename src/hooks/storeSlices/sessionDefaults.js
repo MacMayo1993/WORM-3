@@ -44,6 +44,7 @@ export const makeDisparityRuntimeDefaults = state => ({
   // or the prompt outlives the round and can launch chaos behind the menu.
   chaosIgnition: null,
   chaosIgnitionPicking: false,
+  chaosOpening: false,
 });
 
 // Worm session fields reset on each worm run.
