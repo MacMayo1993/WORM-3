@@ -42,7 +42,7 @@ export default function ChaosHealScene({ input, pieces }) {
     }
     return { p, n, locate, project, refreshBounds };
   }, [camera, gl, pieces]);
-  const controller = useMemo(() => createHealController(useGameStore, view.project, name => feel(name, { priority: 1 })), [view]);
+  const controller = useMemo(() => createHealController(useGameStore, name => feel(name, { priority: 1 })), []);
   useLayoutEffect(() => {
     input.current = controller;
     return () => { input.current = null; };

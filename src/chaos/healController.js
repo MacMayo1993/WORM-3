@@ -9,7 +9,7 @@ import { recordChaosHealing } from '../game/chaosExperience.js';
 import { EARN_DISPARITY_TILE_RESTORE } from '../utils/economyConstants.js';
 import { pruneExpiredFx } from '../utils/transientFx.js';
 
-export function createHealController(store, project = () => null, sound = () => {}) {
+export function createHealController(store, sound = () => {}) {
   const jobs = [];
   let sequence = 0;
   let clock = 0;
@@ -66,7 +66,7 @@ export function createHealController(store, project = () => null, sound = () => 
       const gain = count * (helper ? 3 : source === 'manual' ? job.yield : 1);
       job.gain += gain; job.stickers += changed.length; job.operations += count;
       const record = !helper && job.operations >= 3 && job.operations > run.biggest;
-      const label = { record, id: job.id, at: now, point: job.point, gain: job.gain, stickers: job.stickers, helper };
+      const label = { record, id: job.id, at: now, gain: job.gain, stickers: job.stickers, helper };
       const labels = [...run.labels.filter(l => l.id !== job.id && now - l.at < 1300), label].slice(-3);
       patch.cascadeRun = { ...run, labels, score: run.score + gain, charge: run.charge + gain,
         biggest: helper ? run.biggest : Math.max(run.biggest, job.operations),
@@ -100,16 +100,16 @@ export function createHealController(store, project = () => null, sound = () => 
       'Cascade +' + job.gain + ', ' + job.stickers + ' stickers restored.' } });
   }
 
-  function createJob(point) {
-    return { id: ++sequence, gain: 0, stickers: 0, operations: 0, index: 0, point, seen: new Set() };
+  function createJob() {
+    return { id: ++sequence, gain: 0, stickers: 0, operations: 0, index: 0, seen: new Set() };
   }
 
-  function tap(tile, point) {
+  function tap(tile) {
     const s = live();
     if (!s || !tile || !isHealable(s.cubies[tile.x]?.[tile.y]?.[tile.z]?.stickers[tile.dirKey], s.disparityFlipCap)) return false;
     const map = buildManifoldGridMap(s.cubies, size);
     const plan = healPlan(s.cubies, size, tile, s.disparityFlipCap, s.cascadeRun?.bridge);
-    const job = { ...createJob(point || project(tile)), plan, yield: 1 + (s.cascadeRun?.amplifier || 0),
+    const job = { ...createJob(), plan, yield: 1 + (s.cascadeRun?.amplifier || 0),
       bridgeSerial: s.cascadeRun?.bridgesBought, next: clock + 130 };
     if (beat(job, map)) finish(job); else jobs.push(job);
     return true;
@@ -148,8 +148,7 @@ export function createHealController(store, project = () => null, sound = () => 
         }
       }
       const id = pulseTarget(map, state.disparityFlipCap, state.chaosFocusFaces, reserved);
-      const job = createJob(id ? project(map.get(id)) : null);
-      if (id) commit(job, [id], 'worm', map);
+      if (id) commit(createJob(), [id], 'worm', map);
       const latest = store.getState().cascadeRun;
       store.setState({ cascadeRun: { ...latest, pulses: latest.pulses + 1, pulseSeconds: 8 } });
     } else {

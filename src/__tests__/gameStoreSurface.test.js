@@ -17,7 +17,7 @@ const EXPECTED_KEYS = [
   'wormStoryLevel', 'wormStoryStarted', 'wormStoryReady', 'wormStoryTarget', 'wormStoryProgress', 'wormStoryChecklist', 'wormStoryResult', 'startWormStory', 'completeWormStory', 'claimWormStoryReward',
   'finishWormStory',
   'wormStoryVisualBase', 'wormStoryViewBase', 'applyWormStoryLook',
-  'chaosIgnition', 'chaosIgnitionPicking', 'setChaosIgnition', 'setChaosIgnitionPicking',
+  'chaosOpening', 'chaosIgnition', 'chaosIgnitionPicking', 'setChaosIgnition', 'setChaosIgnitionPicking',
   'chaosExperience', 'chaosFocusFaces', 'chaosRecord', 'setChaosFocusFaces', 'startChaosExperience', 'recordChaosTick', 'finishChaosExperience',
   'xpActivityRuns', 'beginAchievementActivity',
   'playerProgress', 'xpRun', 'xpNotice', 'showPlayerProgress', 'setShowPlayerProgress',

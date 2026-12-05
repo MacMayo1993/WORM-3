@@ -14,13 +14,25 @@
 .cascade-tools small { font-size:11px; line-height:1.25; }
 .cascade-tools strong { white-space:nowrap; }
 .cascade-reader { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
-.cascade-float { position:fixed; pointer-events:none; z-index:100; transform:translate(-50%,-115%); text-align:center; }
+.cascade-float {
+  position: fixed;
+  top: calc(var(--below-top-bar) + 8px);
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(8px, 2vw, 20px);
+  text-align: center;
+  pointer-events: none;
+  z-index: 100;
+}
 .cascade-value { display:grid; justify-items:center; animation:cascade-score 1.25s ease-out forwards; color:#fffbe7; font-weight:900; text-shadow:0 2px 3px #151c10,1px -1px 1px #151c10,-1px 0 1px #151c10; }
 .cascade-value b { color:#e6ff87; font-size:clamp(25px,4vw,38px); line-height:1; }
 .cascade-value small { font-size:12px; }
 .cascade-value[data-record] b { font-size:clamp(32px,5vw,46px); color:#ffdc55; }
 .cascade-value[data-helper] b { color:#addfee; }
-@keyframes cascade-score { 0% {transform:scale(.93)} 16% {transform:translateY(-4px) scale(1.08)} 65% {opacity:1} 100% {opacity:0;transform:translateY(-18px)} }
+@keyframes cascade-score { 0% {transform:scale(.93)} 16% {transform:translateY(-4px) scale(1.08)} 65% {opacity:1} 100% {opacity:0;transform:translateY(-8px)} }
 @keyframes cascade-still { 0%,75% {opacity:1} 100% {opacity:0} }
 .cascade-value[data-reduced] { animation-name:cascade-still; }
 @media(prefers-reduced-motion:reduce) { .cascade-value {animation-name:cascade-still} }
